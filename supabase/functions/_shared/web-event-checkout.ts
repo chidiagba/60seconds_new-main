@@ -14,6 +14,10 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
     if (typeof input.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()) || input.email.length > 254) throw new Error('Enter a valid email address.');
     items = webCheckoutItems(input.items || [], 30);
     tables = webCheckoutItems(input.tables || [], 20);
+    if (tables.length && input.startsAt !== undefined) {
+      if (!Number.isFinite(Date.parse(input.startsAt))) throw new Error('Choose a booking date and arrival time.');
+      tables = tables.map(table => ({ ...table, startsAt: new Date(input.startsAt).toISOString() }));
+    }
     if (!items.length && !tables.length) throw new Error('Select tickets, products or table seats first.');
     if (['BHD','JOD','KWD','OMR','TND','ISK'].includes(String(event.currency).toUpperCase())) throw new Error('Checkout is unavailable for this event currency.');
   } catch (error) { return { status: 400, body: { error: error instanceof Error ? error.message : 'Invalid checkout request', reserved: false } }; }

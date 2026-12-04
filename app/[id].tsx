@@ -1,3 +1,7 @@
+import BookingClosedDialog from '@/features/tables/BookingClosedDialog';
+import BookingDateInput from '@/features/tables/BookingDateInput';
+import { eventBookingBounds, eventTableSlots } from '@/utils/event-booking';
+import { timeLabel } from '@/features/tables/format';
 import NativeShare from '@/lib/native-share';
 import EventTableManager from '@/features/event-tables/EventTableManager';
 import { markedPrice, currencyDigits } from '@/utils/commerce-rules';
@@ -18,6 +22,12 @@ export default function SharedEventPage() {
   const router = useRouter();
   const { user } = useAuth();
   const [event, setEvent] = useState<any>(null);
+  const [bookingDay, setBookingDay] = useState<Date | undefined>();
+  const [bookingSlot, setBookingSlot] = useState<Date | null>(null);
+  const [slotReady, setSlotReady] = useState(false);
+  const [closedDialog, setClosedDialog] = useState(false);
+  const closedShown = useRef<string | null>(null);
+  const [clock, setClock] = useState(Date.now());
   const [tables, setTables] = useState<any[]>([]);
   const [seatCounts, setSeatCounts] = useState<Record<string, number>>({});
   const [revision, setRevision] = useState(0);
@@ -99,6 +109,7 @@ export default function SharedEventPage() {
         let message = data?.error;
         try { message ||= (await (invokeError as any)?.context?.json())?.error; } catch {}
         setError(message || 'This event is unavailable or its link has expired.');
+        if (/expired/i.test(message || '')) setClosedDialog(true);
       } else {
         // Older events were saved with USD even when all their offers use NGN.
         const offers = data.products || [];
@@ -123,18 +134,46 @@ export default function SharedEventPage() {
       if (Platform.OS === 'web' && !navigator.share) setNotice('Event link copied.');
     } catch (e: any) { if (e.name !== 'AbortError' && !String(e.message).toLowerCase().includes('cancel')) setError(e.message || 'Unable to share event'); }
   };
+  useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!event) return;
+    const { start, end } = eventBookingBounds(event);
+    setBookingDay(new Date(Math.max(Date.now(), start.getTime())));
+    setBookingSlot(null); setSlotReady(false);
+    if (Date.now() >= end.getTime()) closedShown.current = event.id;
+    setClosedDialog(!['open','published'].includes(event.status) || Date.now() >= end.getTime());
+  }, [event?.id]);
+  useEffect(() => {
+    if (event && clock >= eventBookingBounds(event).end.getTime() && closedShown.current !== event.id) { closedShown.current = event.id; setClosedDialog(true); }
+  }, [clock, event?.id]);
+  useEffect(() => {
+    setSlotReady(false); setSeatCounts({});
+    if (!bookingSlot) return;
+    let active = true;
+    supabase.functions.invoke('guest-event', { body: { eventId: id, startsAt: bookingSlot.toISOString() } }).then(({data,error}) => {
+      if (!active) return;
+      if (error || data?.error) { setError('Could not load table availability. Select the time again to retry.'); return; }
+      setTables(data.tables || []); setSlotReady(true); setError('');
+    }).catch(() => { if (active) setError('Could not load table availability. Select the time again to retry.'); });
+    return () => { active = false; };
+  }, [id, bookingSlot]);
   const checkout = async () => {
     if (busyRef.current || pendingAttempt) return;
+    if (!event || Date.now() >= eventBookingBounds(event).end.getTime()) { setClosedDialog(true); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address for your order and QR codes.'); return; }
     const items = Object.entries(quantities).filter(([,q]) => q > 0).map(([id,quantity]) => ({id,quantity}));
     const selectedTables = Object.entries(seatCounts).filter(([,q]) => q > 0).map(([id,quantity]) => ({id,quantity}));
     if (!items.length && !selectedTables.length) { setError('Select tickets, products or table seats first.'); return; }
+    if (selectedTables.length && (!bookingSlot || !slotReady || bookingSlot.getTime() <= Date.now())) { setError('Choose an available booking date and time.'); return; }
     const requestKey = uuid.v4();
     busyRef.current = true; setBusy(true); setError(''); setAttemptKey(requestKey); setPaymentState('reserved');
     if (Platform.OS === 'web') try { window.sessionStorage.setItem(storageKey, requestKey); } catch {}
     try {
       const result = await supabase.functions.invoke('guest-event',{body:{action:'checkout',eventId:id,email:email.trim(),items,tables:selectedTables,
-        requestKey, buyerRegion, paymentMethod:selectedMethod}});
+        startsAt:bookingSlot?.toISOString(), requestKey, buyerRegion, paymentMethod:selectedMethod}});
       let data = result.data;
       if (result.error) {
         try { data = await (result.error as any).context?.json(); } catch {}
@@ -153,11 +192,11 @@ export default function SharedEventPage() {
     finally { busyRef.current = false; setBusy(false); }
   };
   const total = products.reduce((sum,p) => sum + markedPrice(Number(p.price),event?.currency)*(quantities[p.id] || 0),0) + tables.reduce((sum,t) => sum + markedPrice(Number(t.seat_price),event?.currency)*(seatCounts[t.id] || 0),0);
-  const bookable = event && ['open','published'].includes(event.status) && Date.now() < Date.parse(event.end_date || event.start_date);
+  const bookable = event && ['open','published'].includes(event.status) && clock < eventBookingBounds(event).end.getTime();
   const button = { padding: 14, backgroundColor: '#ed365b', borderRadius: 8, marginTop: 12 } as const;
   const close = () => router.canGoBack() ? router.back() : router.replace('/(tabs)');
   if (loading) return <View style={{flex:1,paddingTop:60}}><TouchableOpacity accessibilityRole="button" onPress={close} style={{padding:20}}><Text>Close event</Text></TouchableOpacity><ActivityIndicator /></View>;
-  return <ScrollView style={{flex:1,backgroundColor:'#111'}} contentContainerStyle={{padding:24,maxWidth:720,width:'100%',alignSelf:'center',paddingBottom:80}}>
+  return <><BookingClosedDialog visible={closedDialog} onDismiss={() => setClosedDialog(false)} onExplore={() => { setClosedDialog(false); router.replace('/(tabs)'); }} /><ScrollView style={{flex:1,backgroundColor:'#111'}} contentContainerStyle={{padding:24,maxWidth:720,width:'100%',alignSelf:'center',paddingBottom:80}}>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close event" onPress={close} style={{paddingVertical:16}}><Text style={{color:"#fff",fontSize:18}}>✕ Close event</Text></TouchableOpacity>
     <Text style={{color:'#fff',fontSize:30,fontWeight:'bold'}}>60seconds</Text>
     {purchased === '1' && <Text style={{color:'#8f8',marginTop:16}}>Returned from checkout. Use Check payment status below to verify payment. Your purchase is confirmed only after provider verification.</Text>}
@@ -169,7 +208,7 @@ export default function SharedEventPage() {
       {!!event.image_url && <Image source={{uri:event.image_url}} style={{width:'100%',height:300,marginTop:16}} resizeMode="contain" />}
       {!!event.video?.video_url && <Video source={{uri:event.video.video_url}} style={{width:'100%',height:300,marginTop:16}} resizeMode={ResizeMode.CONTAIN} useNativeControls shouldPlay={false} />}
       <Text style={{color:'#ddd',marginVertical:16}}>{event.description}</Text>
-      <Text style={{color:'#ddd'}}>{new Date(event.start_date).toLocaleString()} · {event.location_name}</Text>
+      <Text style={{color:'#ddd'}}>{new Date(event.start_date).toLocaleString()}{event.end_date ? ` – ${new Date(event.end_date).toLocaleString()}` : ''} · {event.location_name}</Text>
       <TouchableOpacity style={button} onPress={shareEvent}><Text style={{color:'#fff'}}>Share event</Text></TouchableOpacity>
       {canEdit && <TouchableOpacity disabled={busy || pendingAttempt} style={button} onPress={() => router.push({ pathname: '/edit-event-media' as any, params: { id } })}><Text style={{color:'#fff'}}>Edit event images & video</Text></TouchableOpacity>}
       {!bookable && <Text style={{color:'#ffaaaa',marginTop:16}}>Bookings are closed for this event.</Text>}
@@ -187,14 +226,23 @@ export default function SharedEventPage() {
       </View>)}
       <Text style={{color:'#fff',fontSize:22,marginTop:24}}>Book a table</Text>
       <Text style={{color:'#ccc',marginTop:8}}>Whole tables include the guest capacity shown. Individual-seat offers are labelled per seat. Prices include the 4% platform fee. Bookings are confirmed after payment.</Text>
+      {bookable && bookingDay && <View style={{marginTop:16}}>
+        <BookingDateInput disabled={busy || pendingAttempt} value={bookingDay} minimumDate={new Date(Math.max(clock, eventBookingBounds(event).start.getTime()))} maximumDate={new Date(eventBookingBounds(event).end.getTime()-1)} onChange={day => { setBookingDay(day); setBookingSlot(null); setSeatCounts({}); }} />
+        <Text style={{color:'#ccc',marginVertical:12}}>Choose a 30-minute table slot. Times are shown in your device’s time zone.</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          {eventTableSlots(event,bookingDay,new Date(clock)).map(slot => <TouchableOpacity key={slot.toISOString()} accessibilityRole="button" accessibilityState={{selected:bookingSlot?.getTime()===slot.getTime()}} disabled={busy || pendingAttempt} onPress={() => setBookingSlot(slot)} style={{padding:12,borderRadius:12,backgroundColor:bookingSlot?.getTime()===slot.getTime()?'#ed365b':'#292934'}}><Text style={{color:'#fff'}}>{timeLabel(slot)}</Text></TouchableOpacity>)}
+        </View>
+        {!eventTableSlots(event,bookingDay,new Date(clock)).length && <Text style={{color:'#ffb4bf',marginTop:12}}>No remaining times on this date. Please choose another event date.</Text>}
+        {!!bookingSlot && !slotReady && <Text style={{color:'#ccc',marginTop:12}}>Checking table availability…</Text>}
+      </View>}
       {!tables.length && <Text style={{color:'#ccc',marginTop:12}}>The owner has not listed tables for this event yet.</Text>}
       {tables.map(t => <View key={t.id} style={{paddingVertical:20,borderBottomWidth:1,borderBottomColor:'#444'}}>
         <Text style={{color:'#fff',fontSize:18}}>{t.name}</Text>
-        <Text style={{color:'#ccc'}}>{t.seats} guests · {t.whole_table ? (Number(t.available_seats) === Number(t.seats) ? "Available" : "Booked") : `${t.available_seats} seats available`} · {markedPrice(Number(t.seat_price),event.currency).toFixed(currencyDigits(event.currency))} {event.currency}/{t.whole_table ? "table" : "seat"}</Text>
+        <Text style={{color:'#ccc'}}>{t.seats} guests · {!slotReady ? 'Select an arrival time' : t.whole_table ? (Number(t.available_seats) === Number(t.seats) ? "Available" : "Booked") : `${t.available_seats} seats available`} · {markedPrice(Number(t.seat_price),event.currency).toFixed(currencyDigits(event.currency))} {event.currency}/{t.whole_table ? "table" : "seat"}</Text>
         <View style={{flexDirection:'row',alignItems:'center',gap:20,marginTop:8}}>
           <TouchableOpacity accessibilityLabel={`Remove seat at ${t.name}`} disabled={busy || pendingAttempt} onPress={() => setSeatCounts(q => ({...q,[t.id]:Math.max(0,(q[t.id]||0)-1)}))}><Text style={{color:'#fff',fontSize:28}}>−</Text></TouchableOpacity>
           <Text style={{color:'#fff'}}>{seatCounts[t.id] || 0}</Text>
-          <TouchableOpacity accessibilityLabel={`Add seat at ${t.name}`} disabled={busy || pendingAttempt || !bookable} onPress={() => setSeatCounts(q => ({...q,[t.id]:Math.min(t.whole_table ? (Number(t.available_seats) === Number(t.seats) ? 1 : 0) : Number(t.available_seats),(q[t.id]||0)+1)}))}><Text style={{color:'#fff',fontSize:28}}>+</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityLabel={`Add seat at ${t.name}`} disabled={busy || pendingAttempt || !bookable || !slotReady} onPress={() => setSeatCounts(q => ({...q,[t.id]:Math.min(t.whole_table ? (Number(t.available_seats) === Number(t.seats) ? 1 : 0) : Number(t.available_seats),(q[t.id]||0)+1)}))}><Text style={{color:'#fff',fontSize:28}}>+</Text></TouchableOpacity>
         </View>
       </View>)}
       {canEdit && <EventTableManager eventId={id} currency={event.currency} onChange={() => setRevision(n => n+1)} />}
@@ -225,5 +273,5 @@ export default function SharedEventPage() {
     </>}
     <TouchableOpacity style={{paddingVertical:20}} onPress={()=>router.push('/guest-order')}><Text style={{color:'#aaa3ff'}}>Already purchased? Find your guest order</Text></TouchableOpacity>
     <TouchableOpacity style={{paddingVertical:20}} onPress={() => router.push('/signup')}><Text style={{color:'#ff809a'}}>Create a 60seconds account</Text></TouchableOpacity>
-  </ScrollView>;
+  </ScrollView></>;
 }
