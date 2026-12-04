@@ -75,7 +75,10 @@ Deno.serve(async req => {
     event.currency = resolveEventCurrency(products || [], event.currency);
     const video = Array.isArray(event.video) ? event.video[0] : event.video;
     event.image_url ||= video?.thumbnail_url;
-    const { data: tables, error: tableError } = await db.rpc('event_table_inventory', { event_key: event.id });
+    if (input.startsAt && !Number.isFinite(Date.parse(input.startsAt))) return reply({ error: 'Choose a valid booking time' },400);
+    const { data: tables, error: tableError } = input.startsAt
+      ? await db.rpc('event_table_slot_inventory', { event_key: event.id, arrival: input.startsAt })
+      : await db.rpc('event_table_inventory', { event_key: event.id });
     if (tableError) throw tableError;
     if (input.action !== 'checkout') return reply({ event, products: products || [], tables: tables || [], expiresAt: new Date(expiry).toISOString() });
     if (input.paymentMethod || input.buyerRegion || input.requestKey) {
@@ -85,7 +88,7 @@ Deno.serve(async req => {
     if (['BHD','JOD','KWD','OMR','TND','ISK'].includes(String(event.currency).toUpperCase())) return reply({error:'Web checkout is not available for this currency yet'},409);
     if (String(event.currency).toUpperCase() === 'NGN') {
       if (!Deno.env.get('PAYSTACK_SECRET_KEY')) return reply({error:'Paystack payments are unavailable'},409);
-      const {data: order,error: reserveError} = await db.rpc('reserve_event_order',{event_key:event.id,buyer_email:String(input.email || '').trim(),requested_items:input.items || [],requested_tables:input.tables || []});
+      const {data: order,error: reserveError} = await db.rpc('reserve_event_order',{event_key:event.id,buyer_email:String(input.email || '').trim(),requested_items:input.items || [],requested_tables:(input.tables || []).map((t:any)=>({...t,startsAt:input.startsAt}))});
       if (reserveError) return reply({error:'Request could not be completed'},400);
       return reply(await initializeGuestPaystack(db,order,`/web-event/${event.id}`));
     }
@@ -95,7 +98,7 @@ Deno.serve(async req => {
     if (!owner?.stripe_connected_account_id) return reply({ error: 'This seller has not enabled web payments yet' },409);
     const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
     if (!account.charges_enabled || !account.payouts_enabled) return reply({ error: 'Seller payments are not available yet' },409);
-    const { data: order, error: reserveError } = await db.rpc('reserve_event_order',{ event_key: event.id, buyer_email: String(input.email || '').trim(), requested_items: input.items || [], requested_tables: input.tables || [] });
+    const { data: order, error: reserveError } = await db.rpc('reserve_event_order',{ event_key: event.id, buyer_email: String(input.email || '').trim(), requested_items: input.items || [], requested_tables: (input.tables || []).map((t:any)=>({...t,startsAt:input.startsAt})) });
     if (reserveError) return reply({ error: 'Request could not be completed' },400);
     let session: Stripe.Checkout.Session;
     try {

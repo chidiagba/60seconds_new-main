@@ -70,11 +70,11 @@ export default function VenueTablesScreen({ route, navigation }: Props) {
       }
       ListHeaderComponent={tables.length ? <View style={s.pad}>
         <Text style={s.h1}>Choose your table</Text>
-        <BookingDateInput onChange={d=>{setDay(d);setSlot(null);setSelected(undefined);}} />
+        <BookingDateInput value={day} onChange={d=>{setDay(d);setSlot(null);setSelected(undefined);}} />
         {purchased === '1' && <Text style={s.muted}>Payment is being verified. We will email your booking confirmation after payment is confirmed.</Text>}
         {cancelled === '1' && <Text style={s.muted}>Checkout cancelled. Your booking is unconfirmed; the temporary hold expires automatically.</Text>}
         <Text style={s.muted}>Select a night and arrival time to see availability. Times use your device’s time zone.</Text>
-        <ScrollView horizontal style={{ marginVertical: 12 }}>{days.map(d => <Chip key={d.toISOString()} label={dayLabel(d)} selected={d === day} onPress={() => { setDay(d); setSlot(null); setSelected(undefined); }} />)}</ScrollView>
+        <ScrollView horizontal style={{ marginVertical: 12 }}>{days.map(d => <Chip key={d.toISOString()} label={dayLabel(d)} selected={d.getTime() === day.getTime()} onPress={() => { setDay(d); setSlot(null); setSelected(undefined); }} />)}</ScrollView>
         <ScrollView horizontal style={{ marginBottom: 16 }}>{buildSlotsForNight(day).map(d => <Chip key={d.toISOString()} label={timeLabel(d)} selected={slot?.getTime() === d.getTime()} onPress={() => { setSlot(d); setSelected(undefined); }} />)}</ScrollView>
         {!availabilityReady && <Text style={s.muted}>Availability could not be loaded. Pull down to retry.</Text>}
         <FloorPlan tables={tables} selected={selected} unavailable={unavailable} onSelect={t => setSelected(t.id)} />

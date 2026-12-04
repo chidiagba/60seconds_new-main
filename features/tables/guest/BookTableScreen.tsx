@@ -39,6 +39,9 @@ export default function BookTableScreen({ route, navigation }: Props) {
     getVenueTable(tableId)
       .then(async (t) => {
         setTable(t);
+        if (!startsAt && t.available_from && Date.parse(t.available_from) > Date.now()) {
+          const firstDay = new Date(t.available_from); firstDay.setHours(0,0,0,0); setDay(firstDay);
+        }
         setParty(Math.max(t.min_guests, Math.min(2, t.max_guests)));
         navigation.setOptions({ title: t.name });
         if (startsAt && Number.isFinite(Date.parse(startsAt))) {
@@ -70,7 +73,6 @@ export default function BookTableScreen({ route, navigation }: Props) {
 
   const slots = buildSlotsForNight(day);
   const free = (d: Date) => availabilityReady && withinBookingWindow(table, d) && !isSlotTaken(table.id, d, table.booking_duration_minutes, busy);
-  const nightHasFreeSlot = (d: Date) => buildSlotsForNight(d).some(free);
   const spend = money(table.minimum_spend, table.currency);
   const deposit = money(table.deposit_amount, table.currency);
 
@@ -109,7 +111,7 @@ export default function BookTableScreen({ route, navigation }: Props) {
           {table.description ? <Text style={[s.body, { marginTop: 12, color: colors.muted }]}>{table.description}</Text> : null}
 
           <Text style={s.muted}>Times are shown in your device’s time zone.</Text>
-          <BookingDateInput onChange={d=>{setDay(d);setSlot(null);}} />
+          <BookingDateInput value={day} minimumDate={new Date(Math.max(Date.now(), table.available_from ? Date.parse(table.available_from) : 0))} maximumDate={table.available_until ? new Date(table.available_until) : undefined} onChange={d=>{setDay(d);setSlot(null);}} />
           <Text style={s.label}>Date</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }}>
@@ -117,8 +119,8 @@ export default function BookTableScreen({ route, navigation }: Props) {
             <Chip
               key={d.toISOString()}
               label={dayLabel(d)}
-              selected={d === day}
-              disabled={!nightHasFreeSlot(d)}
+              selected={d.getTime() === day.getTime()}
+              disabled={!buildSlotsForNight(d).some(slot => withinBookingWindow(table, slot))}
               onPress={() => {
                 setDay(d);
                 setSlot(null);
