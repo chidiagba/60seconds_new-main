@@ -1,3 +1,4 @@
+import { reservationError } from './reservation-errors.ts';
 import Stripe from 'npm:stripe@23.2.0';
 import { webPaymentRoute, validWebAttempt, webCheckoutItems } from '../../../utils/web-payment-methods.ts';
 import { toMinorUnits } from '../../../utils/commerce-rules.ts';
@@ -30,7 +31,7 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
   });
   if (reserveError || !attempt?.order) {
     const existing = await db.from('web_checkout_attempts').select('order_id').eq('request_key', input.requestKey).maybeSingle();
-    return { status: 409, body: { error: 'Checkout could not be reserved. Check the basket, availability and any existing payment attempt.',
+    return { status: 409, body: { error: reservationError(reserveError),
       ...(!existing.error && !existing.data ? { reserved: false } : {}) } };
   }
   if (attempt.state === 'paid') return { status: 200, body: { completed: true, requestKey: input.requestKey } };
@@ -58,6 +59,8 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
       if (!account.charges_enabled || !account.payouts_enabled) throw new Error('Seller payments are not available yet.');
       destination = owner.stripe_connected_account_id;
     }
+    const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: destination || null }).eq('order_id', order.id);
+    if (settlementError) throw settlementError;
     const session = await stripe.checkout.sessions.create({
       mode: 'payment', allowed_payment_method_types: ['card'], customer_email: order.guest_email,
       client_reference_id: order.id, metadata: { guest_order_id: order.id },

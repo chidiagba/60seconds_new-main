@@ -1,0 +1,63 @@
+60Seconds release 121 — 27 November 2026
+
+Requested changes
+- Configure Meta App ID 1122903393966527 for Page to Story.
+- Address the Play Console DEX optimization warning in the Android release config.
+- Increment the version and create/open a new iOS archive in Xcode.
+
+Configuration
+- Version name: 121.0.0 (previously 120.0.0).
+- iOS build number / Android version code: 121 (previously 120).
+- Meta ID is configured in local .env.local and the EAS production profile.
+- Native iOS plist/project, Android Gradle and Expo versions match.
+- Android release minification and resource shrinking are enabled.
+- Android uses proguard-android-optimize.txt instead of the non-optimizing default.
+- Required native-library keep rules are retained.
+- Five narrowly scoped dontwarn rules cover Stripe's unused, optional Issuing
+  push-provisioning dependency. The first R8 attempt exposed these references;
+  the installed bridge guards them with Class.forName and the application does
+  not use that optional feature. No broad missing-class suppression was added.
+
+References
+https://developer.android.com/topic/performance/app-optimization/enable-app-optimization
+https://developer.android.com/google/play/vitals/code-optimization
+https://github.com/stripe/stripe-react-native/issues/1700
+
+Validation
+- Full npm test suite: PASS, 265 tests, zero failures/skips.
+- TypeScript: PASS.
+- Lint: PASS.
+- iOS plist syntax: PASS.
+- Android release R8 task: PASS (:app:minifyReleaseWithR8).
+  Mapping contains 21,159 classes; 19,634 have renamed class names (92.79%).
+  This is a local mapping statistic, not Play Console's exact DEX metric.
+  The merged configuration has no global dontoptimize/dontobfuscate/dontshrink
+  directives. Versioned mapping/configuration are preserved under:
+  build/60Seconds-121-android-r8/
+- Android release bundle contains the supplied Meta App ID: PASS.
+- Android release resource optimization: PASS (:app:optimizeReleaseResources).
+- Signed iOS device archive: PASS, Release arm64 / iPhoneOS.
+  Archive: build/60Seconds-121.xcarchive
+  Verified bundle version 121.0.0, build 121, app.sixtyseconds.nightlife.
+  Verified the requested Meta App ID in the archived main.jsbundle.
+  Deep/strict code-signature verification: PASS with macOS trust-service access.
+  Signing type: Apple Development; distribution export/signing remains an Xcode
+  Organizer step. This is not a submitted App Store/TestFlight release.
+- Archive opened in Xcode: PASS (open -a Xcode completed successfully).
+
+Build logs
+/tmp/60s-121-tests.log
+/tmp/60s-121-typecheck.log
+/tmp/60s-121-lint.log
+/tmp/60s-121-android-r8-initial.log
+/tmp/60s-121-android-r8.log
+/tmp/60s-121-android-resources.log
+/tmp/60s-121-ios-archive.log
+/tmp/60s-121-ios-signature.log
+
+Scope notes
+The screenshot is a warning about the existing Android release 118. Enabling R8
+in this repository cannot retroactively optimize that uploaded release. Play
+Console must assess a newly uploaded optimized Android bundle before its warning
+can be confirmed cleared. An iOS archive does not update the Play Console release.
+Physical-device sharing and optimized Android runtime acceptance are not claimed.

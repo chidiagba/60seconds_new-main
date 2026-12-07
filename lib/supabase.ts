@@ -9,38 +9,23 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Missing Supabase environment variables');
 }
 
-// Custom fetch with timeout for React Native
-// Password reset emails can take 30-40 seconds due to email service processing
-const fetchWithTimeout = (url: RequestInfo | URL, options: RequestInit = {}) => {
-  // Check if AbortController is available (React Native 0.60+)
-  if (typeof AbortController !== 'undefined') {
-    const controller = new AbortController();
-    // Increased timeout to 45 seconds for password reset emails
-    // Supabase email service can take 30-40 seconds to process
-    const timeoutId = setTimeout(() => controller.abort(), 45000); // 45 second timeout
-    
-    return fetch(url, {
-      ...options,
-      signal: controller.signal,
-    }).finally(() => {
-      clearTimeout(timeoutId);
-    });
-  } else {
-    // Fallback for older React Native versions - use Promise.race
-    return new Promise<Response>((resolve, reject) => {
-      const timeoutId = setTimeout(() => reject(new Error('Request timeout')), 45000);
-
-      fetch(url, options)
-        .then((response) => {
-          clearTimeout(timeoutId);
-          resolve(response);
-        })
-        .catch((error) => {
-          clearTimeout(timeoutId);
-          reject(error);
-        });
-    });
-  }
+// Bound interactive requests while retaining caller cancellation. Storage bodies
+// stream on native; email endpoints retain their longer processing allowance.
+export const fetchWithTimeout = (url: RequestInfo | URL, options: RequestInit = {}) => {
+  const address = String(url);
+  const method = options.method || 'GET';
+  const signing = /\/object\/upload\/sign\//.test(address) && /^POST$/i.test(method);
+  const upload = !signing && /\/storage\/v1\/object/.test(address) && /^(POST|PUT|PATCH)$/i.test(method);
+  if (upload || typeof AbortController === 'undefined') return fetch(url, options);
+  const controller = new AbortController();
+  const cancel = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) cancel();
+  else options.signal?.addEventListener('abort', cancel, { once: true });
+  const timeoutId = setTimeout(() => controller.abort(), /\/auth\/v1\/(recover|signup|resend|otp)/.test(address) ? 45000 : 15000);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => {
+    clearTimeout(timeoutId);
+    options.signal?.removeEventListener('abort', cancel);
+  });
 };
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -471,6 +456,7 @@ export type Database = {
           event_name: string;
           description?: string;
           start_date: string;
+          timezone?: string;
           end_date?: string;
           location_name?: string;
           location_address?: string;
@@ -502,6 +488,7 @@ export type Database = {
           event_name: string;
           description?: string;
           start_date: string;
+          timezone?: string;
           end_date?: string;
           location_name?: string;
           location_address?: string;
@@ -533,6 +520,7 @@ export type Database = {
           event_name?: string;
           description?: string;
           start_date?: string;
+          timezone?: string;
           end_date?: string;
           location_name?: string;
           location_address?: string;

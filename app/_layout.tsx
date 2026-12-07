@@ -144,12 +144,6 @@ function AppContent() {
     };
   }, [applyPlaybackAudioMode]);
 
-  useEffect(() => {
-    applyPlaybackAudioMode().catch((audioModeError) => {
-      logger.warn('Failed to refresh audio mode on route change:', audioModeError);
-    });
-  }, [segments, applyPlaybackAudioMode]);
-
   // Handle deep links for password reset
   useEffect(() => {
     // Handle initial URL (when app is opened via deep link)

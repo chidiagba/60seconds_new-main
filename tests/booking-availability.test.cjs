@@ -38,7 +38,7 @@ test('the first avatar change triggers sync and supports synchronous callbacks',
 
 const {eventTableSlots} = load('utils/event-booking.ts');
 test('event slots include the first and last event days, regardless of creation day',()=>{
-  const event={start_date:new Date(2026,11,3).toISOString(),end_date:new Date(2026,11,10,23,59).toISOString()};
+  const event={timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,start_date:new Date(2026,11,3).toISOString(),end_date:new Date(2026,11,10,23,59).toISOString()};
   const now=new Date(2026,11,1);
   assert.equal(eventTableSlots(event,new Date(2026,11,2),now).length,0);
   assert.equal(eventTableSlots(event,new Date(2026,11,3),now).length,48);
@@ -46,11 +46,11 @@ test('event slots include the first and last event days, regardless of creation 
   assert.equal(eventTableSlots(event,new Date(2026,11,11),now).length,0);
 });
 test('ongoing events retain future arrivals and stop at the event end time',()=>{
-  const event={start_date:new Date(2026,11,3,14).toISOString(),end_date:new Date(2026,11,10,18).toISOString()};
+  const event={timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,start_date:new Date(2026,11,3,14).toISOString(),end_date:new Date(2026,11,10,20).toISOString()};
   const slots=eventTableSlots(event,new Date(2026,11,10),new Date(2026,11,10,16));
   assert.equal(slots[0].getHours(),16);
   assert.equal(slots[0].getMinutes(),30);
-  assert.equal(slots.at(-1).getHours(),17);
-  assert.equal(slots.at(-1).getMinutes(),30);
+  assert.equal(slots.at(-1).getHours(),18);
+  assert.equal(slots.at(-1).getMinutes(),0);
   assert.equal(eventTableSlots(event,new Date(2026,11,10),new Date(2026,11,10,18)).length,0);
 });

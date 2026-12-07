@@ -147,7 +147,11 @@ export class VideoWatermarkService {
     const shortSide = Math.min(Number(videoStream?.getWidth()), Number(videoStream?.getHeight()));
     if (!Number.isFinite(shortSide) || shortSide <= 0) throw new Error('Invalid source dimensions');
     const filter = watermarkFFmpegFilter(watermarkWidth(shortSide, options.scale), options.opacity);
-    const encoders = [{ name: 'libx264', args: ['-preset', 'slow', '-crf', '18'] }];
+    const targetBitrate = String(Math.max(4_000_000, Math.min(20_000_000, Number(videoStream?.getBitrate?.()) || 8_000_000)));
+    const software = { name: 'libx264', args: ['-preset', 'veryfast', '-crf', '18'] };
+    const encoders = Platform.OS === 'ios'
+      ? [{ name: 'h264_videotoolbox', args: ['-b:v', targetBitrate, '-allow_sw', '1'] }, software]
+      : [software, { name: 'h264_mediacodec', args: ['-b:v', targetBitrate] }];
     let lastLogs = '';
 
     for (const encoder of encoders) {
@@ -161,7 +165,7 @@ export class VideoWatermarkService {
         '-map', '[v]', '-map', '0:a?',
         '-c:v', encoder.name, ...encoder.args,
         '-pix_fmt', 'yuv420p',
-        '-c:a', 'copy',
+        '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart',
         outputPath,
       ]);

@@ -21,8 +21,10 @@ export function buildSlotsForNight(day: Date, now = new Date(), leadMinutes = 30
   const first = firstSlot.hour * 60 + firstSlot.minute;
   const last = lastSlotHour * 60;
   const earliest = now.getTime() + leadMinutes * 60_000;
-  for (let m = first; m <= last; m += intervalMinutes) {
-    const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m);
+  const beginning = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, first);
+  const ending = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, last);
+  for (let instant = beginning.getTime(); instant <= ending.getTime(); instant += intervalMinutes * 60000) {
+    const d = new Date(instant);
     if (d.getTime() >= earliest) slots.push(d);
   }
   return slots;

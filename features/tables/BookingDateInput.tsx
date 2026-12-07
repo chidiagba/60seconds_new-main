@@ -12,6 +12,12 @@ export default function BookingDateInput({ onChange, value, minimumDate = new Da
   const min = midnight(minimumDate);
   const max = maximumDate && midnight(maximumDate);
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+  const Locale = (Intl as any).Locale;
+  const localeInfo = Locale ? new Locale(locale) : null;
+  const firstWeekday = ((localeInfo?.weekInfo || localeInfo?.getWeekInfo?.())?.firstDay ?? 1) % 7;
+  const padding = (first.getDay() - firstWeekday + 7) % 7;
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2026, 10, 1 + (firstWeekday + i) % 7).toLocaleDateString(locale, { weekday: 'short' }));
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const move = (offset: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   return <>
@@ -28,9 +34,9 @@ export default function BookingDateInput({ onChange, value, minimumDate = new Da
             <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={!!max && new Date(month.getFullYear(), month.getMonth() + 1, 1) > max} onPress={() => move(1)} style={{ padding: 12 }}><Text style={s.body}>›</Text></Pressable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            {['Su','Mo','Tu','We','Th','Fr','Sa'].map(label => <Text key={label} style={[s.muted, { width: '14.2857%', textAlign: 'center', paddingVertical: 10 }]}>{label}</Text>)}
-            {Array.from({ length: first.getDay() + count }, (_, index) => {
-              const number = index - first.getDay() + 1;
+            {weekdays.map(label => <Text key={label} style={[s.muted, { width: '14.2857%', textAlign: 'center', paddingVertical: 10 }]}>{label}</Text>)}
+            {Array.from({ length: padding + count }, (_, index) => {
+              const number = index - padding + 1;
               if (number < 1) return <View key={index} style={{ width: '14.2857%' }} />;
               const date = new Date(month.getFullYear(), month.getMonth(), number);
               const disabled = date < min || (!!max && date > max);

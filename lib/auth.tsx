@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import { unregisterCurrentPushDevice } from '@/utils/push-device';
-import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo, ReactNode } from 'react';
 import * as Linking from 'expo-linking';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
@@ -299,15 +299,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
     return { error };
-  };
+  }, []);
 
-  const signUp = async (email: string, password: string, profileData?: {
+  const signUp = useCallback(async (email: string, password: string, profileData?: {
     full_name: string;
     username: string;
     user_type: 'business' | 'private';
@@ -407,9 +407,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logger.error('❌ Signup error:', err);
       return { error: err };
     }
-  };
+  }, []);
 
-  const signInWithMagicLink = async (email: string) => {
+  const signInWithMagicLink = useCallback(async (email: string) => {
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
@@ -417,18 +417,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
     return { error };
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     try { await unregisterCurrentPushDevice(); } catch (error) { return { error }; }
     const { error } = await supabase.auth.signOut();
     if (!error) {
       useAuthStore.getState().syncUser(null);
     }
     return { error };
-  };
+  }, []);
 
-  const updateProfile = async (updates: Partial<Profile>) => {
+  const updateProfile = useCallback(async (updates: Partial<Profile>) => {
     if (!user) {
       return { error: new Error('No authenticated user') };
     }
@@ -497,9 +497,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logger.error('Error updating profile:', error);
       return { error };
     }
-  };
+  }, [user, profile]);
 
-  const resendVerificationEmail = async (email: string) => {
+  const resendVerificationEmail = useCallback(async (email: string) => {
     try {
       const redirectTo =
         process.env.EXPO_PUBLIC_EMAIL_CONFIRM_REDIRECT_URL?.trim() ??
@@ -517,14 +517,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logger.error('Error resending verification email:', error);
       return { error };
     }
-  };
+  }, []);
 
-  const checkEmailVerification = () => {
+  const checkEmailVerification = useCallback(() => {
     return user?.email_confirmed_at != null;
-  };
+  }, [user]);
 
 
-  const resetPassword = async (email: string, options?: { redirectTo?: string }) => {
+  const resetPassword = useCallback(async (email: string, options?: { redirectTo?: string }) => {
     const normalizedEmail = email.trim().toLowerCase();
     try {
       const { data, error } = await supabase.functions.invoke("send-otp", {
@@ -544,7 +544,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logger.error("Error during password reset request:", err);
       return { error: err instanceof Error ? err : new Error("An unexpected error occurred.") };
     }
-  };
+  }, []);
   
   
   
@@ -726,7 +726,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   //     return await resetPasswordFallback(email);
   //   }
   // };
-  const updatePassword = async (newPassword: string) => {
+  const updatePassword = useCallback(async (newPassword: string) => {
     try {
       const { error } = await supabase.auth.updateUser({
         password: newPassword
@@ -736,9 +736,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logger.error('Error updating password:', error);
       return { error };
     }
-  };
+  }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     session,
     user,
     profile,
@@ -752,7 +752,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetPassword,
     updatePassword,
     checkEmailVerification,
-  };
+  }), [session, user, profile, loading, signIn, signUp, signInWithMagicLink, signOut, updateProfile, resendVerificationEmail, checkEmailVerification, resetPassword, updatePassword]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

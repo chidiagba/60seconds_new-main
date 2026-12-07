@@ -12,13 +12,9 @@ Implemented
 - A styled dialog explains when event bookings have closed.
 - Venue booking date shortcuts no longer depend on another day's loaded ranges.
 
-Production backend deployment completed
-Project: rvvujgbaswecqohixgog (60Seconds)
-Migration: 20261204120000_event_table_time_slots
-Edge Function: guest-event, version 29, ACTIVE
-Only this migration was applied; unrelated older pending migrations were skipped.
-Verified the migration record, timestamp columns, installed slot validation,
-service-role access, and denial of direct anonymous slot-RPC access.
+Deployment
+Deployment history and project identifiers belong in private operational notes.
+Reconcile the complete migration history before applying new migrations.
 
 Validation
 268 automated tests passed. TypeScript and lint passed.

@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { uploadImageToSupabase } from '@/utils/image-upload';
-import { readUriAsArrayBuffer } from '@/utils/media-upload';
+import { getSafeFileExtension, uploadVideoFromUri } from '@/utils/media-upload';
 import { generateEventThumbnail } from '@/utils/event-thumbnail';
 
 export default function EditEventMedia() {
@@ -54,10 +54,9 @@ export default function EditEventMedia() {
       let videoUrl = video;
       let thumbnail = event.video?.thumbnail_url || null;
       if (video && video !== event.video?.video_url) {
-        const { arrayBuffer, extension } = await readUriAsArrayBuffer(video, { allowedExtensions: ['mp4', 'mov', 'm4v'], fallbackExtension: 'mp4' });
+        const extension = getSafeFileExtension(video, ['mp4', 'mov', 'm4v'], 'mp4');
         const path = `${user.id}/${Date.now()}_event.${extension}`;
-        const { error } = await supabase.storage.from('videos').upload(path, arrayBuffer, { contentType: extension === 'mov' ? 'video/quicktime' : 'video/mp4' });
-        if (error) throw error;
+        await uploadVideoFromUri(video, path, extension === 'mov' ? 'video/quicktime' : 'video/mp4');
         videoUrl = supabase.storage.from('videos').getPublicUrl(path).data.publicUrl;
         const preview = await generateEventThumbnail(video);
         thumbnail = preview ? await uploadImageToSupabase(preview, user.id, 'thumbnails') : null;

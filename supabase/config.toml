@@ -527,3 +527,6 @@ verify_jwt = false
 
 [functions.guest-order-lookup]
 verify_jwt = false
+
+[functions.moderate-video]
+verify_jwt = false

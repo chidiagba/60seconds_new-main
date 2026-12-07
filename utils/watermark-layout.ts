@@ -21,5 +21,5 @@ export function watermarkWidth(shortSide: number, scale = WATERMARK_SCALE): numb
 
 export function watermarkFFmpegFilter(width: number, opacity = WATERMARK_OPACITY): string {
   const margin = Math.max(4, Math.round(width * 0.06));
-  return `[1:v]scale=${width}:-1,format=rgba,colorchannelmixer=aa=${opacity}[wm];[0:v][wm]overlay=x='main_w-overlay_w-${margin}':y='main_h-overlay_h-${margin}':format=auto[v]`;
+  return `[1:v]scale=${width}:-1,format=rgba,colorchannelmixer=aa=${opacity}[wm];[0:v][wm]overlay=x='main_w-overlay_w-${margin}':y='main_h-overlay_h-${margin}':format=auto,pad=ceil(iw/2)*2:ceil(ih/2)*2[v]`;
 }

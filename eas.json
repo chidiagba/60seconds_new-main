@@ -20,6 +20,9 @@
       "android": {
         "buildType": "app-bundle",
         "gradleCommand": ":app:bundleRelease"
+      },
+      "env": {
+        "EXPO_PUBLIC_FACEBOOK_APP_ID": "1122903393966527"
       }
     }
   },

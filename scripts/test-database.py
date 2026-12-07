@@ -46,3 +46,6 @@ execute(Path('tests/signup-location.sql').read_text())
 print('Signup location persistence assertions passed')
 execute(Path('tests/guest-ticket-tracking.sql').read_text())
 print('Guest tracking defaults and privacy assertions passed')
+
+execute(Path('tests/video-moderation.sql').read_text())
+print('Video moderation visibility, queue and admin assertions passed')

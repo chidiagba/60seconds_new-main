@@ -1,0 +1,423 @@
+STATUS UPDATE — 7 December 2026
+The follow-up deployment is complete on Supabase. Moderation is integrated and
+runs in manual-review mode without an Anthropic key, as requested. All migrations
+are reconciled/applied, functions and the Vault-backed sweep are deployed.
+GitHub publication to chidiagba is blocked by invalid/insufficient credentials.
+See migration-setup-2026-12-07.txt for the authoritative current status.
+The report below preserves the earlier implementation-session results; its
+"not deployed" and moderation-deferral statements are historical.
+
+60seconds — full document review and implementation report
+7 December 2026
+
+Source: 60seconds App - Review and New Features (1).docx
+All document text, including all six parts and the known limits, was reviewed.
+Its proposed changes and deployment commands were treated as review material,
+not as evidence that files existed or that production had been deployed.
+
+CURRENT DELIVERY STATUS
+
+Booking fixes and performance fixes are implemented locally. Additional fixes
+address venue QR redemption and duplicate seller settlement. Four new migrations
+are included. Nothing from this session has been deployed to production.
+Existing uncommitted work was retained; this report describes only this session.
+
+Parts 3–5 describe code delivered in two ZIPs and patches. Those packages and
+most of the named implementation files are absent from this checkout. A search
+of Downloads did not locate them. Their claimed implementation and test results
+cannot be carried forward as verified results for this repository. The user
+explicitly deferred those missing packages; their integration is outside the
+revised scope of this session.
+
+PART 1 — ALL 14 BOOKING REVIEW POINTS
+
+1. Events with no end date — IMPLEMENTED
+Client and reservation/inventory/discovery SQL now use start + six hours when
+end_date is null. A full configured booking must fit inside that window.
+A missing end date therefore produces real slots instead of an empty calendar.
+Tests cover the six-hour fallback and rejection after its expiry.
+Existing actual end timestamps remain authoritative.
+Files: utils/event-booking.ts; 20261208100000_event_booking_review_fixes.sql.
+
+2. Tables occupied for only 30 minutes — IMPLEMENTED
+Added event_tables.booking_duration_minutes, default 120 minutes, constrained to
+30–1440 minutes in half-hour steps. Start-time spacing remains 30 minutes.
+Reservation overlap, inventory and Deals use the configured duration. Business
+owners can edit it in EventTableManager through configure_event_table. The
+client offers arrivals for the shortest listed duration; slot inventory only
+returns tables whose complete duration fits. Table cards display duration.
+Previously created bookings retain their stored ends_at; historical customer
+reservations are not silently extended into later paid reservations.
+Tests verify two-hour occupancy and availability immediately after departure.
+
+3. Old/new app availability mismatch — IMPLEMENTED
+Chosen compatibility rule: legacy requests create event-wide holds. Once a table
+has future active slotted bookings, its legacy inventory is zero and a request
+without a start time explicitly asks the user to update the app. Legacy holds
+consume capacity in every slot. Separate slotted bookings are not advertised as
+legacy capacity or added together to manufacture an unusable seat total.
+Tests cover both legacy-to-slot and slot-to-legacy interactions.
+
+4. Server accepts 19:07 — IMPLEMENTED
+Both reservation and slot-inventory RPCs reject nonzero seconds and local
+minutes outside 00/30, using the event's IANA timezone. The half-hour check
+therefore also works in Nepal and India. Tests exercise off-grid requests and
+invalid inventory queries.
+
+5. Missing event timezone / UTC receipts — IMPLEMENTED
+Added events.timezone, default UTC, with database validation against IANA names.
+Event creation paths capture the creating device's timezone; the business
+manager exposes an editable IANA timezone for the actual venue. Existing events
+require the owner to select their correct venue timezone; it cannot be reliably
+inferred from their UTC timestamp. The booking calendar and start-time labels
+use the event timezone. Labels include the zone to distinguish repeated hours.
+Reservation names and order lines use the event timezone instead of UTC.
+Files include event-booking.ts, event creation service, database event service,
+EventCreationForm, EventTableManager, shared event page and guest-event.
+
+6. DST duplicate slots — IMPLEMENTED
+The client walks actual UTC instants and filters their event-zone wall dates
+and half-hour minutes. No missing-hour normalization produces duplicate keys.
+Spring Zurich tests yield 46 distinct starts; autumn yields 50 distinct starts,
+including the two genuine occurrences of the repeated hour. Zone labels make
+them distinguishable. Venue-night generation also walks real instants.
+Tests include Nepal offsets and non-UTC process timezone runs.
+
+7. Partial production migration order — PARTLY RESOLVED; RELEASE WORK REMAINS
+Added a later migration that reinstalls the corrected booking functions after
+older migrations. The complete repository migration chain rebuilt successfully
+in an empty local PostgreSQL database.
+A read-only linked production migration-list query was completed. Five older
+repository migration versions have no remote migration record:
+  20260908120000
+  20261004110000
+  20261004120000
+  20261004135000
+  20261004140000
+The 20261204120000 slot migration DOES have a remote record.
+The four new review migrations do not yet have remote records.
+Missing history is not proof that their objects are missing: some old scripts
+create tables/policies without IF NOT EXISTS. Blindly replaying them can fail
+or replace newer definitions. Compare installed objects and reconcile migration
+history before deployment; then apply new migrations in order. No history was
+repaired and no production migration was applied here. Historical main-only
+release/review requirements still need the team's release workflow.
+
+8. Generic booking failures — IMPLEMENTED
+Added reservation-errors.ts. Only allowlisted, deliberately raised P0001
+business messages are exposed; unexpected database details remain hidden.
+Legacy guest checkout, modern retry-safe checkout and inventory responses use
+this helper. Tests verify seat-capacity messages survive and internal errors do
+not leak. Both checkout implementations are covered, not just the older route.
+
+9. Past bookings block capacity reductions — IMPLEMENTED
+Peak occupancy excludes slotted bookings whose ends_at is in the past, both
+when generating candidate time points and when counting their occupied seats.
+Legacy event-wide holds still count. Database regression lowers a table's
+capacity after a historical slotted booking has ended.
+
+10. Deals advertises fully booked tables — IMPLEMENTED
+Discovery checks for at least one future valid half-hour start with enough
+capacity for the full configured duration. Whole-table offers need all seats.
+The query checks quarter-hour UTC candidates so modern IANA offsets, including
+Nepal, remain supported. Database regression fills every future start window
+and verifies that the event is excluded when no other products are available.
+Large discovery catalogues should still be profiled in production.
+
+11. Slot inventory lacks validation — IMPLEMENTED
+Inventory validates public/open event status, arrival presence, future time,
+event bounds, local half-hour alignment and complete table duration. RPC
+permissions remain service-role-only. Invalid input no longer returns a
+plausible seat count for an unbookable time.
+
+12. Shared event client state — IMPLEMENTED
+Basket, slot and date reset when event identity changes, not on every revision.
+Owner edits and checkout refreshes preserve the selected arrival and basket.
+Inventory refreshes every 30 seconds while a slot is selected, with stale effect
+responses ignored. A failed refresh disables checkout until availability is
+loaded again. The backend still atomically rechecks capacity when reserving.
+The interface explicitly states that all tables in one checkout share one
+arrival time. Different arrival times require separate checkouts.
+
+13. Date-only end discrepancy — IMPLEMENTED
+Removed the client's extra-day rule. An end value is parsed as its actual
+instant, matching the timestamptz column; date-only UTC inputs no longer gain
+an additional calendar day. A regression verifies this behavior.
+
+14. Housekeeping / missing tests — IMPLEMENTED, DEVICE ACCEPTANCE OUTSTANDING
+Venue date chips now use actual busy ranges for the full shortcut range, and
+exclude nights without a free complete booking. Calendar weekday names are
+localized; first weekday uses Intl.Locale week information where available,
+with a Monday fallback on engines lacking that API. Removed the production
+project identifier and session deployment history from the booking note.
+Added regression coverage for missing end dates, durations, off-grid times,
+legacy/slotted interactions, expired capacity, DST, quarter-hour offsets,
+concurrent reservations, safe errors and upload streaming. Real-device checks
+remain outstanding.
+
+PART 2 — ALL EIGHT PERFORMANCE POINTS
+
+H1. Near-me downloads the whole catalogue — IMPLEMENTED
+Removed fetchAllVideoRows. nearby_video_feed performs distance filtering in SQL
+under caller RLS and returns a bounded page. A latitude index/prefilter, including legacy PostgreSQL point locations, reduces
+candidate work before exact great-circle distance. Feed loads 20 records and
+uses the existing load-more path for later nearby pages. Identical nearby
+requests reuse results for 60 seconds and share an in-flight request, avoiding
+full reloads on every focus. The existing Zustand feed remains the cache owner;
+there is no second React Query cache to keep synchronized. A zero latitude or longitude no longer fails a truthiness check. A request failure leaves an actionable feed error instead of silently
+switching the user to an unrelated global feed.
+No physical-device throttled-network benchmark was performed.
+
+H2. Whole video loaded into JavaScript — IMPLEMENTED
+Native uploads now obtain a signed Supabase upload URL and use FileSystem's
+binary uploadAsync to stream the local file. Both upload tabs, event media edits,
+and background watermark uploads use this path. Asset/content URIs are copied
+into native cache when required and temporary copies are cleaned afterward.
+Web uses a Blob. The hand-written base64 decoder was removed; Buffer remains
+only for the small-image fallback. No video call site uses that fallback now.
+A unit test verifies native upload sends the URI with binary PUT and does not
+read the video into JavaScript. These uploads are not resumable TUS uploads;
+interrupted uploads currently require a retry. Real large-file device testing
+remains necessary.
+
+H3. Universal 45-second timeout — IMPLEMENTED
+Normal requests time out after 15 seconds. Caller AbortSignal cancellation is
+forwarded and listeners/timers are removed when complete. Storage body uploads
+are not cut off by the interactive deadline. Signed-URL creation remains bounded
+because it is a control request, not an upload. Auth email endpoints retain
+45 seconds for known mail processing delays. Existing screens retain their
+error/retry flows; no new universal Retry dialog was added. Unit tests verify
+cancellation, normal timeout selection and the upload exemption.
+
+H4. Profile thumbnail decode storm — IMPLEMENTED
+Remote videos use the stored/fallback image instead of getThumbnailAsync.
+Frame extraction is restricted to local file/content URIs and the frame cache
+is bounded. Personal, business and other-user profiles now use FlatList grids
+with three columns, bounded batch sizes and a rendering window. Profile headers
+and other tabs are retained as list header/footer content. Physical scrolling,
+image loading and memory behavior still need device acceptance.
+
+H5. Search every keystroke — IMPLEMENTED
+Added a 300 ms debounce and cancellation of pending debounce timers. Search
+queries for events, videos and users are capped at 30 records per category.
+The store already rejected stale request responses; changing the active filter
+now also invalidates an earlier request immediately.
+
+H6. Audio reset on route transitions — IMPLEMENTED
+Removed the navigation-segment audio-mode effect. Initial setup and foreground
+resume setup remain. Existing capture/recording flows retain their own native
+audio lifecycle management.
+
+H7. Auth context churn — IMPLEMENTED
+Provider value is memoized and public auth actions use stable callbacks.
+Callbacks that read user/profile retain those dependencies, avoiding stale
+closures while unrelated parent renders stop invalidating every consumer.
+
+H8. Bucket-list network overhead — IMPLEMENTED
+Removed ensureBucketExists/listBuckets from upload and URL paths. Storage
+uploads now fail directly with their actual error; public URL construction
+uses getPublicUrl without a preceding network request. Dead retry branches that
+pretended to create a bucket were removed from storageService.
+
+Hang diagnosis recommendation — OUTSTANDING OPERATIONAL VALIDATION
+The document's original ranking was hypothetical, not a measured root-cause
+analysis. This session fixes the mechanisms in the code, but does not claim
+that every reported real-device hang is resolved. Sentry/ANR instrumentation,
+a DSN and throttled physical-device reproduction have not been added/tested.
+
+PART 3 — VIDEO CONTENT MODERATION — DEFERRED BY USER
+
+The user explicitly said to ignore the missing delivery packages and complete
+the other tasks. This feature is therefore outside this session's revised scope.
+The following document points were reviewed but are not represented as built:
+- Pending/approved/flagged/removed/legacy visibility and self-approval protection.
+- Six uploaded frames, Claude decision/confidence threshold and private storage.
+- Two-minute recovery sweep, five-attempt escalation and frame cleanup.
+- Rechecking edited media/text and filtering service-role public/deals queries.
+- Admin release/remove functions and review view.
+- Function/migration deployment, worker secrets and legacy backfill.
+- Claimed API model names, prices and previous test results: not verified here.
+- Audio-only violations, tampered client frames and previously public direct
+  storage links remain design/security limitations to resolve when integrated.
+No ANTHROPIC_API_KEY or moderation worker configuration was changed.
+
+PART 4 — QR STOREFRONT — FEATURE DEFERRED; EXISTING LIMITS FIXED
+
+The missing storefront package is deferred under the user's revised instruction.
+These feature claims cannot be confirmed for the checked-out app:
+- Public /b/<business-id> storefront, permanent menu and guest venue checkout.
+- Guest Stripe/Paystack payment and checkout-status backend.
+- Profile QR save/print/share screen and permanent menu editor.
+- Storefront stock holds, abandoned-checkout release, guest receipts and emails.
+- Public payload privacy, mobile browser behavior and real provider payments.
+- One-tap event ticket handoff and stock-count behavior.
+
+Two known limits affecting existing code WERE addressed:
+
+Venue QR scan — IMPLEMENTED
+The receipt service recognizes RESERVATION:<uuid> and calls the new
+redeem_venue_table_booking RPC. The RPC locks the row, requires the owning
+business, requires a paid confirmed reservation and records check-in once.
+Another business and duplicate scans are rejected. It returns the same shape
+expected by the existing scanner. Table-reservation client write permissions
+remain unchanged. SQL tests exercise the complete paid venue booking and scan.
+Migration: 20261208130000_venue_reservation_checkin.sql.
+
+Connected Stripe plus wallet double payment — IMPLEMENTED FOR NEW CHECKOUTS
+New guest Stripe checkouts record stripe_destination before creating a payment
+session. Platform-collected charges keep the existing wallet-credit behavior.
+Connected destination charges skip both the settlement RPC wallet credit AND
+the paid-order ledger trigger, while still fulfilling the purchase and recording
+payment evidence. Duplicate callbacks do not duplicate settlement.
+Updated both legacy guest-event Stripe paths and modern web-event-checkout.
+Migration: 20261208120000_guest_direct_settlement.sql.
+Tests verify direct charges leave wallet balance unchanged, platform charges
+credit once, and both fulfill successfully.
+
+Historical limitation: checkouts created before stripe_destination existed do
+not identify their destination in this column. Existing paid credits and still
+open old Stripe sessions require comparison against Stripe payment-intent
+transfer evidence before deployment. Do not blindly debit wallets or infer a
+historical destination from the seller's current connected-account setting.
+No historical customer balance, transfer or production order was changed.
+
+PART 5 — MENU IMPORT — DEFERRED BY USER
+
+Missing code/package is outside the revised scope. Reviewed document points:
+- Up to five camera/library menu photos and private per-business storage.
+- Claude extraction of names, prices, sections, descriptions and product types.
+- Editable/selectable drafts before saving anything.
+- Name matching to update existing items rather than duplicate them.
+- Required prices and draft stock default of 100.
+- Food type, hide/delete/reorder actions and storefront section ordering.
+- Prompt photo deletion and ownership/storage permissions.
+- Claimed simulated-browser/database tests, real-menu accuracy and API cost.
+None of these are marked implemented or API-tested in this checkout.
+
+PART 6 — DELIVERY / DEPLOYMENT REVIEW
+
+Changes remain local and reviewable. No commit, push, PR, web deployment,
+production migration, payment, moderation backfill or app-store release occurred.
+The document's git-am commands were not run because its patches are absent and
+because they are document instructions, not independently trusted repository
+state. The missing-package work is explicitly deferred by the user.
+
+New migrations, in order:
+1. 20261208100000_event_booking_review_fixes.sql
+2. 20261208110000_nearby_video_feed.sql
+3. 20261208120000_guest_direct_settlement.sql
+4. 20261208130000_venue_reservation_checkin.sql
+
+Release sequence for THIS SESSION'S CHANGES:
+1. Review and reconcile the five missing older remote migration records and
+   installed definitions. Do not mark absent objects applied without checking.
+2. Audit historical Stripe destination charges/open sessions and reconcile any
+   duplicate wallet credit against real provider evidence.
+3. Apply the four new migrations in order to a staging environment; run the
+   database regressions. Set correct IANA zones on existing venue events.
+4. Deploy guest-event and its shared checkout/error helpers after their new
+   database fields/functions exist. Existing client RPC signatures remain.
+5. Deploy the web build, then distribute the updated native app.
+6. Exercise real Stripe/Paystack flows and physical-device acceptance below.
+This sequence does not deploy the deferred moderation/storefront/menu features.
+
+Primary changed files for this session:
+- utils/event-booking.ts
+- app/[id].tsx
+- features/event-tables/EventTableManager.tsx
+- features/tables/BookingDateInput.tsx
+- features/tables/guest/BookTableScreen.tsx
+- features/tables/format.ts
+- components/EventCreationForm.tsx
+- lib/event-creation-service.ts
+- lib/database.ts
+- lib/supabase.ts
+- lib/auth.tsx
+- app/_layout.tsx
+- app/(tabs)/search.tsx
+- store/search-store.ts
+- store/video-store.ts
+- components/VideoFrameThumbnail.tsx
+- app/(tabs)/profile.tsx
+- app/(tabsbusiness)/profile.tsx
+- app/ProfileUserScreen.tsx
+- utils/media-upload.ts
+- utils/video-watermark-processing.ts
+- app/(tabs)/upload.tsx
+- app/(tabsbusiness)/upload.tsx
+- app/edit-event-media.tsx
+- supabase/functions/guest-event/index.ts
+- supabase/functions/_shared/web-event-checkout.ts
+- supabase/functions/_shared/reservation-errors.ts
+- the four new migrations above
+- tests/document-review.test.cjs
+- tests/document-review-booking.sql
+- tests/document-review-settlement.sql
+- tests/document-review-nearby.sql
+- tests/booking-availability.test.cjs
+- scripts/test-booking-review.py
+- docs/table-booking-2026-12-04.txt
+- this report
+
+PHYSICAL / PRODUCTION ACCEPTANCE STILL REQUIRED
+- Both platforms: local/remote thumbnails, long profiles, scrolling all tabs.
+- Large uploads on slow connections, failure/retry and background watermarking.
+- Nepal/India and Zurich bookings while the device is in another timezone.
+- DST repeated-hour labels and owner timezone/duration edits.
+- Contested last-seat checkout and legacy app update messaging.
+- Both real payment providers; confirm connected Stripe payment produces no
+  withdrawable wallet credit and platform payment credits exactly once.
+- Paid venue QR: business owner success, repeat/other-business rejection.
+- Native recording/playback transitions after removing route audio resets.
+- Measure hangs with telemetry; absence of a unit-test failure is not a device
+  performance benchmark.
+
+FINAL VERIFICATION RESULTS
+
+PASS — npm test: 275 tests, no failures, skips or cancellations.
+PASS — npm run typecheck.
+PASS — npm run lint.
+PASS — git diff --check.
+PASS — New York process timezone: 12 booking/document regression tests.
+PASS — Zurich process timezone: 12 booking/document regression tests.
+PASS — Complete ordered migration rebuild in a fresh disposable PostgreSQL 17
+       database, including all four new migrations and legacy point locations.
+PASS — Existing database auth, ownership, settlement, withdrawal, service guard,
+       signup-location and guest-tracking assertions.
+PASS — Eight competing bookings: one hold, seven capacity rejections.
+PASS — Booking window/duration/timezone/grid/legacy/capacity/Deals assertions.
+PASS — Direct Stripe vs platform wallet settlement and duplicate delivery.
+PASS — Venue reservation owner-only and one-time QR redemption.
+PASS — Nearby pages, date-line distance, zero coordinates, invalid inputs,
+       legacy point locations and security-invoker function definition.
+PASS — Web production export to /tmp/60s-review-web. Used a temporary Metro
+       config with Watchman disabled; repository Metro config was unchanged.
+PASS — Read-only remote migration history inspection; five older records absent.
+
+These are local code/database checks and a read-only remote history check.
+They do not prove real provider payment, production rollout or device behavior.
+No new Claude API, moderation model or cost claims were made or verified.
+
+Reproduction:
+  npm test
+  npm run typecheck
+  npm run lint
+  TZ=America/New_York node --test tests/booking-availability.test.cjs tests/document-review.test.cjs
+  TZ=Europe/Zurich node --test tests/booking-availability.test.cjs tests/document-review.test.cjs
+  TEST_DATABASE_URL=<dedicated-empty-local-database-url> python3 scripts/test-database.py
+  TEST_DATABASE_URL=<same-migrated-local-database-url> python3 scripts/test-booking-review.py
+  psql <same-local-database-url> -v ON_ERROR_STOP=1 -f tests/document-review-settlement.sql -f tests/document-review-nearby.sql
+The rebuild requires an empty disposable database and must not target production.
+The concurrency test inserts persistent fixture rows; use a new disposable DB
+for each complete run. The SQL regression files themselves roll back fixtures.
+
+Session logs:
+  /tmp/review-tests.log
+  /tmp/review-typecheck.log
+  /tmp/review-lint.log
+  /tmp/review-tz-newyork.log
+  /tmp/review-tz-zurich.log
+  /tmp/review-database-final.log
+  /tmp/review-nearby.log
+  /tmp/review-web.log
+  /tmp/review-migration-history.log

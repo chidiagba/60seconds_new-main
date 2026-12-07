@@ -29,3 +29,33 @@ export async function shareWebpage(page: WebpageShare): Promise<boolean> {
     throw error;
   }
 }
+
+export const instagramStoriesAppId = () => (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_FACEBOOK_APP_ID) || '';
+export const canShareWebpageToInstagramStory = () => Platform.OS !== 'web' && !!instagramStoriesAppId();
+
+/** Opens the Story composer; the user adds the copied URL with Instagram's Link sticker. */
+export async function shareWebpageToInstagramStory(
+  page: WebpageShare, backgroundImageUrl: string | undefined,
+  deps: { ShareOpen: any; FileSystem: any },
+): Promise<boolean> {
+  if (!canShareWebpageToInstagramStory()) return false;
+  await Clipboard.setStringAsync(page.url);
+  let backgroundImage: string | undefined;
+  if (backgroundImageUrl && /^https:\/\//i.test(backgroundImageUrl)) {
+    const target = `${deps.FileSystem.cacheDirectory}ig_story_${Date.now()}.jpg`;
+    try {
+      const result = await deps.FileSystem.downloadAsync(backgroundImageUrl, target);
+      if (result.status === 200) backgroundImage = result.uri;
+      else await deps.FileSystem.deleteAsync(target, { idempotent: true });
+    } catch { /* A color background remains usable when the thumbnail is unavailable. */ }
+  }
+  const result = await deps.ShareOpen.shareSingle({
+    social: deps.ShareOpen.Social.INSTAGRAM_STORIES, appId: instagramStoriesAppId(),
+    ...(backgroundImage ? { backgroundImage } : { backgroundTopColor: '#111111', backgroundBottomColor: '#7C3AED' }),
+    attributionURL: page.url, failOnCancel: false,
+  });
+  if (result?.success === false && result?.message && !/cancel|dismiss/i.test(String(result.message))) {
+    throw new Error(String(result.message));
+  }
+  return result?.dismissedAction !== true && result?.success !== false;
+}
