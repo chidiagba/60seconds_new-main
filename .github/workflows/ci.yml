@@ -11,7 +11,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --ignore-scripts
+      # lucide-react-native 0.475 still lists React 18 as its peer; the app runs on React 19.
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      # Install scripts are skipped above; apply the one source patch the tests check.
+      - run: node scripts/patch-instagram-stories.js
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
