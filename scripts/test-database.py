@@ -49,3 +49,5 @@ print('Guest tracking defaults and privacy assertions passed')
 
 execute(Path('tests/video-moderation.sql').read_text())
 print('Video moderation visibility, queue and admin assertions passed')
+execute(Path('tests/business-analytics.sql').read_text().replace('\\set ON_ERROR_STOP on\n', ''))
+print('Business analytics figures, privacy, view tracking and export assertions passed')
