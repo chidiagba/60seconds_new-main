@@ -75,6 +75,7 @@
     "expo-system-ui": "~6.0.8",
     "expo-video-thumbnails": "~10.0.8",
     "expo-web-browser": "~15.0.9",
+    "fflate": "0.8.2",
     "ffmpeg-kit-react-native": "https://github.com/lufinkey/ffmpreg-kit-react-native",
     "hono": "^4.7.10",
     "lucide-react-native": "^0.475.0",

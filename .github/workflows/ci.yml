@@ -74,3 +74,10 @@ jobs:
         run: >-
           deno test --no-config --no-lock --node-modules-dir=none
           "$GITHUB_WORKSPACE/supabase/functions/_tests/guest-ticket-pdf_test.ts"
+      - name: Test analytics Excel email
+        working-directory: ${{ runner.temp }}
+        run: >-
+          deno test --no-config --no-lock --node-modules-dir=none --allow-env --allow-read --allow-net
+          --import-map "$GITHUB_WORKSPACE/supabase/functions/email-analytics-report/deno.json"
+          "$GITHUB_WORKSPACE/supabase/functions/_tests/analytics-email_test.ts"
+          "$GITHUB_WORKSPACE/supabase/functions/_tests/email-analytics-report_test.ts"

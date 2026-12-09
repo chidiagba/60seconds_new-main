@@ -1,10 +1,11 @@
 // Business analytics: real figures for what a business sold through 60seconds.
 import React from 'react';
-import { ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { ArrowLeft, Download } from 'lucide-react-native';
+import { ArrowLeft, Share2 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
-import { fetchAnalytics, exportSales } from '@/features/analytics/api';
+import { fetchAnalytics } from '@/features/analytics/api';
+import { ShareReportSheet } from '@/features/analytics/share-sheet';
 import { BarList, C, ColumnChart, Heatmap, Meter, SplitBar, StatTile } from '@/features/analytics/charts';
 import {
   PERIOD_PRESETS, busiestTime, currenciesBySales, heatmapGrid, percentChange, ratio, salesSeries, typeLabel,
@@ -44,7 +45,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 export default function BusinessAnalyticsScreen() {
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const [preset, setPreset] = React.useState<PeriodPreset>('30d');
   const [tab, setTab] = React.useState<Tab>('overview');
   const [report, setReport] = React.useState<AnalyticsReport | null>(null);
@@ -52,7 +53,7 @@ export default function BusinessAnalyticsScreen() {
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [exporting, setExporting] = React.useState(false);
+  const [sharing, setSharing] = React.useState(false);
   const request = React.useRef(0);
 
   const load = React.useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -75,26 +76,14 @@ export default function BusinessAnalyticsScreen() {
   }, [preset]);
   React.useEffect(() => { void load(); }, [load]);
 
-  const runExport = async () => {
-    setExporting(true);
-    try {
-      const rows = await exportSales(preset);
-      if (!rows) Alert.alert('Nothing to export', 'There are no sales in this period.');
-      else if (Platform.OS === 'web') Alert.alert('Export ready', `${rows} order lines downloaded as CSV.`);
-    } catch (e) {
-      Alert.alert('Export failed', e instanceof Error ? e.message : 'Please try again.');
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabsbusiness)/profile' as any));
   const header = (
     <View style={st.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={st.iconButton}><ArrowLeft size={22} color="#fff" /></TouchableOpacity>
       <Text style={st.title} accessibilityRole="header">Analytics</Text>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export sales as CSV" disabled={exporting || !report} onPress={runExport} style={[st.iconButton, (exporting || !report) && { opacity: 0.4 }]}>
-        {exporting ? <ActivityIndicator color="#fff" size="small" /> : <Download size={20} color="#fff" />}
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share report as Excel or by email" disabled={!report} onPress={() => setSharing(true)} style={[st.iconButton, !report && { opacity: 0.4 }]}>
+        <Share2 size={20} color="#fff" />
       </TouchableOpacity>
     </View>
   );
@@ -294,16 +283,18 @@ export default function BusinessAnalyticsScreen() {
                     </Section>
                   );
                 })}
-                <TouchableOpacity accessibilityRole="button" style={[st.button, exporting && { opacity: 0.5 }]} disabled={exporting} onPress={runExport}>
-                  <Text style={st.buttonText}>{exporting ? 'Preparing…' : 'Export sales (CSV)'}</Text>
+                <TouchableOpacity accessibilityRole="button" style={st.button} onPress={() => setSharing(true)}>
+                  <Text style={st.buttonText}>Download or email report (Excel)</Text>
                 </TouchableOpacity>
-                <Text style={[st.note, { textAlign: 'center' }]}>One row per item sold, with fees and your earnings, for your accountant.</Text>
+                <Text style={[st.note, { textAlign: 'center' }]}>Every sheet of your analytics plus each item sold, with fees and your earnings, for your accountant.</Text>
               </>
             )}
             <Text style={[st.note, { textAlign: 'center', marginTop: 18 }]}>Updated {new Date(r.generatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · pull down to refresh</Text>
           </View>
         ) : null}
       </ScrollView>
+      <ShareReportSheet visible={sharing} onClose={() => setSharing(false)} preset={preset}
+        businessName={profile?.business_name || profile?.full_name || null} accountEmail={user?.email || null} />
     </View>
   );
 }
