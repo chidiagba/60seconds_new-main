@@ -11,7 +11,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --ignore-scripts
+      # lucide-react-native 0.475 still lists React 18 as its peer; the app runs on React 19.
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      # Install scripts are skipped above; apply the one source patch the tests check.
+      - run: node scripts/patch-instagram-stories.js
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
@@ -69,8 +72,21 @@ jobs:
           "$GITHUB_WORKSPACE/supabase/functions/guest-checkout-webhook/index.ts"
           "$GITHUB_WORKSPACE/supabase/functions/guest-checkout-reconcile/index.ts"
           "$GITHUB_WORKSPACE/supabase/functions/withdrawal-reconcile/index.ts"
+          "$GITHUB_WORKSPACE/supabase/functions/moderation-file-cleanup/index.ts"
       - name: Test server ticket PDF generation
         working-directory: ${{ runner.temp }}
         run: >-
           deno test --no-config --no-lock --node-modules-dir=none
           "$GITHUB_WORKSPACE/supabase/functions/_tests/guest-ticket-pdf_test.ts"
+      - name: Test analytics Excel email
+        working-directory: ${{ runner.temp }}
+        run: >-
+          deno test --no-config --no-lock --node-modules-dir=none --allow-env --allow-read --allow-net
+          --import-map "$GITHUB_WORKSPACE/supabase/functions/email-analytics-report/deno.json"
+          "$GITHUB_WORKSPACE/supabase/functions/_tests/analytics-email_test.ts"
+          "$GITHUB_WORKSPACE/supabase/functions/_tests/email-analytics-report_test.ts"
+      - name: Test moderation file clean-up
+        working-directory: ${{ runner.temp }}
+        run: >-
+          deno test --no-config --no-lock --node-modules-dir=none --allow-env --allow-read --allow-net
+          "$GITHUB_WORKSPACE/supabase/functions/_tests/moderation-file-cleanup_test.ts"

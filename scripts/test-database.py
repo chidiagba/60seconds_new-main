@@ -52,3 +52,7 @@ print('Video moderation visibility, queue and admin assertions passed')
 
 execute(Path('tests/business-storefront.sql').read_text())
 execute(Path('tests/menu-photo-import.sql').read_text())
+execute(Path('tests/video-moderation-dashboard.sql').read_text())
+print('Dashboard review: watch link, approve, reject and file clean-up assertions passed')
+execute(Path('tests/business-analytics.sql').read_text().replace('\\set ON_ERROR_STOP on\n', ''))
+print('Business analytics figures, privacy, view tracking and export assertions passed')

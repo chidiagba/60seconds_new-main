@@ -40,7 +40,7 @@ async function runBestEffortMutation(
 }
 
 // Enable CORS for all routes
-const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || 'https://60secondsapp.io,https://www.60secondsapp.io').split(',').map(value => value.trim()).filter(Boolean));
+const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || 'https://60secondsapp.io,https://www.60secondsapp.io').split(',').map((value: string) => value.trim()).filter(Boolean));
 app.use('*', cors({ origin: origin => allowedOrigins.has(origin) ? origin : '', allowHeaders: ['Content-Type', 'Authorization'], allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'] }));
 app.onError((error, c) => {
   console.error('API request failed', error);

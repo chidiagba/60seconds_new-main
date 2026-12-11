@@ -1,4 +1,5 @@
 import BookingClosedDialog from '@/features/tables/BookingClosedDialog';
+import { recordContentView } from '@/utils/view-tracking';
 import BookingDateInput from '@/features/tables/BookingDateInput';
 import { eventBookingBounds, eventTableSlots, eventCalendarDay, eventSlotLabel } from '@/utils/event-booking';
 import NativeShare from '@/lib/native-share';
@@ -54,6 +55,8 @@ export default function SharedEventPage() {
   const selectedMethod = paymentOptions.some(option => option.id === paymentMethod) ? paymentMethod : paymentOptions[0].id;
   const pendingAttempt = !!attemptKey && paymentState !== 'paid' && paymentState !== 'released';
   const storageKey = `60seconds-web-checkout:${id}`;
+  // Count the visit for the organiser's analytics (anonymous, once per session).
+  useEffect(() => { recordContentView('event', id); }, [id]);
   useEffect(() => {
     setAttemptKey(null); setPaymentState(null); setResumeUrl(null);
     if (validWebAttempt(returnAttempt)) setAttemptKey(returnAttempt);

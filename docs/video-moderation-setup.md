@@ -24,8 +24,14 @@ See `migration-setup-2026-12-07.txt` for deployment evidence and GitHub status.
 # Video content moderation — setup and admin guide
 
 When an Anthropic key is configured, uploaded videos are checked by Claude (vision) against the content policy. Without it, the deployed worker requires manual admin review. The policy is:
-it must be **nightlife-related**, and must not be **violent**, **political**, or otherwise unsafe
-(nudity, hate, drug use, minors at risk).
+only **violent**, **political**, **religious**, **nudity or sexual**, **hate** and **illegal drug**
+content is flagged. Everything else is published,
+including music of every genre playing in the background (gospel and songs with political or
+religious lyrics included), and dark or blurry club footage. A video is political or religious
+only when it is itself a rally, campaign, service, sermon or ritual, not because of a song, a flag
+or a cross in the crowd. Revealing outfits, swimwear and dancing are not nudity; alcohol, cigarettes,
+vapes and shisha are not drugs. Any sexualised content involving a possible minor is flagged.
+If there are no frames, the title, description and hashtags are checked.
 
 | Status on `videos.moderation_status` | Who can see the video |
 |---|---|
@@ -35,7 +41,7 @@ it must be **nightlife-related**, and must not be **violent**, **political**, or
 | `removed` — an admin removed it | Nobody |
 | `legacy` — uploaded before moderation existed, not yet checked | Everyone (until the backfill runs) |
 
-Flagged videos are listed in **`public.flagged_videos`**, where an admin releases or removes them.
+Flagged videos are listed in **`public.flagged_videos`**, where an admin watches them and releases or removes them from the Supabase dashboard (see *Reviewing flagged videos* below).
 
 ## How it works
 
@@ -78,7 +84,6 @@ supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 supabase secrets set MODERATION_WORKER_SECRET=<random secret>
 # Optional:
 supabase secrets set MODERATION_MODEL=claude-sonnet-5-5        # default; claude-haiku-5-5 is ~20x cheaper but less precise
-supabase secrets set MODERATION_MIN_CONFIDENCE=0.6             # default
 ```
 
 ### 2. Edge Function
@@ -145,35 +150,87 @@ Ship a new app build so uploads send frames straight away. Uploads from older ap
 hidden until checked, but the sweep only has their cover image to go on, so more of them will land in
 the admin queue.
 
-## Reviewing flagged videos (admins)
+## Reviewing flagged videos (admins, in the Supabase dashboard)
 
-**See what is waiting:** Table Editor → `flagged_videos_review`. It shows each flagged video
-with its categories (`violence`, `political`, `not_nightlife`, `other_unsafe`, `low_confidence`,
-`no_frames`, `check_failed`), the reason Claude gave, a link to the video, and the uploader.
-Open `video_url` to watch it.
+No app account is needed. Everything happens in the Supabase dashboard.
 
-**Decide:** Table Editor → `flagged_videos`, find the row by `video_id`, and change `status`:
+**1. Find what is waiting.** Table Editor → `flagged_videos` → filter `status` = `flagged`.
+Each row shows `video_title`, `uploaded_by`, `categories` (`violence`, `political`, `religious`, `nudity`, `hate`, `drugs`, or `check_failed` when
+the check could not run),
+the `reason`, and the `confidence` of the automatic check. Rows flagged before 11 December 2026 may
+show older categories (`not_nightlife`, `other_unsafe`, `low_confidence`, `no_frames`); see
+*Re-checking videos flagged under the old rules* below.
 
-- `released` — the video becomes public.
-- `removed` — the video disappears for everyone, including the uploader.
+**2. Watch the video.** Either:
+- copy the link in `watch_video` (and `cover_image` for the cover) and open it in a new browser tab, or
+- go to **Storage → videos**, open the folder and file shown in `storage_file`
+  (for example `videos / <uploader id>/1733912345_ab12cd.mp4`) and press play in the preview.
 
-`reviewed_at` and `reviewed_by` are filled in automatically, and `admin_note` is free text.
-Or, in the SQL editor:
+**3. Decide.** In the same row, change `status` with the dropdown:
+
+| Set `status` to | What happens |
+|---|---|
+| `released` | **Approved.** The video appears in every feed straight away (home, nearby, profiles, event pages), and its row leaves `flagged_videos` (refresh the table to see it go). |
+| `removed` | **Rejected.** The video disappears for everyone, including the uploader, straight away. Within a few minutes its video and cover files are deleted from Storage; `storage_deleted_at` then shows when. |
+
+`reviewed_at` and `reviewed_by` fill in automatically; write anything you like in `admin_note`
+before changing the status. So `flagged_videos` only ever holds videos that are waiting (`flagged`)
+or rejected (`removed`). Every decision, including approvals, is kept in **`video_moderation_log`**.
+To take down a video that was already approved, run
+`select public.remove_flagged_video('<video id>', 'reason');` in the SQL editor.
+Only the uploader's own files are deleted (their folder in `videos`, their covers in
+`images/thumbnails`), and never a file another visible video still uses. If an uploader later
+edits an approved video, it goes back for a fresh check.
+
+The same in the SQL editor:
 
 ```sql
-select public.release_flagged_video('<video id>', 'Venue promo, fine');
-select public.remove_flagged_video('<video id>', 'Street fight');
+select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;  -- what is waiting
+select public.release_flagged_video('<video id>', 'Venue promo, fine');                   -- approve (row leaves the list)
+select public.remove_flagged_video('<video id>', 'Street fight');                         -- reject
 ```
 
-Useful queries:
+### Deploy this part
+
+```bash
+supabase db push                                       # migrations 20261211100000 and 20261211110000
+supabase functions deploy moderation-file-cleanup     # uses the existing MODERATION_WORKER_SECRET
+```
+
+Then schedule the clean-up in the SQL editor (it uses the Vault secrets from step 4 above):
 
 ```sql
--- Waiting for review, oldest first
-select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;
-
--- Decisions so far
-select moderation_status, count(*) from public.videos group by 1;
+select cron.schedule('moderation-file-cleanup', '*/5 * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_project_url')
+           || '/functions/v1/moderation-file-cleanup',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_worker_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+$$);
 ```
+
+### Re-checking videos flagged under the old rules
+
+Videos flagged before this change for reasons the policy no longer uses (`not_nightlife`,
+`other_unsafe`, `low_confidence`, `no_frames`) can be checked again with the new rules (`other_unsafe`
+ones are re-checked too, now against the separate nudity, hate and drug rules). Run in the
+SQL editor; the scheduled check picks them up within a few minutes and publishes those that do not
+fall under any of the six reasons:
+
+```sql
+update public.videos v
+   set moderation_status = 'pending', moderation_attempts = 0, moderation_claimed_at = null, moderation_error = null
+  from public.flagged_videos f
+ where f.video_id = v.id and f.status = 'flagged' and v.moderation_status = 'flagged'
+   and not (f.categories && array['violence', 'political', 'religious', 'nudity', 'hate', 'drugs']);
+```
+
+Or approve them directly: set `status` to `released` on those rows in the Table Editor.
 
 ## Cost
 
@@ -189,8 +246,9 @@ https://platform.claude.com/docs/en/models/overview.
 - **The app supplies the frames for new uploads.** A tampered app could send misleading frames.
   The backfill script avoids this by extracting frames itself with ffmpeg; doing the same for new
   uploads would need a small server (not an Edge Function) running ffmpeg.
-- **Removed videos stay in storage.** They are hidden everywhere in the app, but the file still
-  exists in the public `videos` bucket, and anyone who already had its direct link can still open
-  it. Delete the file in Storage if it must be gone completely.
-- **The model can be wrong.** Thresholds lean towards flagging, so expect some false positives
-  (for example, dark club footage that is hard to read) in the admin queue, especially at first.
+- **Deleted files can stay cached for a while.** Rejected videos' files are deleted from Storage,
+  but a CDN or browser that already loaded a public link may keep a copy for a short time.
+- **The model can be wrong.** It flags anything it suspects falls under one of the six reasons, even
+  when unsure, so a person decides; everything else is published without review.
+- **Without `ANTHROPIC_API_KEY` nothing is checked automatically**: every upload is held with
+  `check_failed` until an admin releases it.

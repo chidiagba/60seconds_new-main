@@ -77,7 +77,7 @@ Deno.serve(async req => {
     if (productError) throw productError;
     event.currency = resolveEventCurrency(products || [], event.currency);
     const video = Array.isArray(event.video) ? event.video[0] : event.video;
-    if (video && !['approved','legacy'].includes(video.moderation_status)) { event.video = null; if (event.image_url === video.thumbnail_url) event.image_url = null; }
+    if (video && !['approved','legacy'].includes(video.moderation_status)) { (event as { video: unknown }).video = null; if (event.image_url === video.thumbnail_url) event.image_url = null; }
     event.image_url ||= video && ['approved','legacy'].includes(video.moderation_status) ? video.thumbnail_url : null;
     if (input.startsAt && !Number.isFinite(Date.parse(input.startsAt))) return reply({ error: 'Choose a valid booking time' },400);
     const { data: tables, error: tableError } = input.startsAt
