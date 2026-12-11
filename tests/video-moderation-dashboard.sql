@@ -57,6 +57,12 @@ DO $$ BEGIN
   IF (SELECT moderation_status FROM public.videos WHERE id='0000000d-0000-0000-0000-000000000001') <> 'approved' THEN RAISE EXCEPTION 'Approval did not publish'; END IF;
   IF (SELECT moderation_status FROM public.videos WHERE id='0000000d-0000-0000-0000-000000000002') <> 'removed' THEN RAISE EXCEPTION 'Rejection did not remove'; END IF;
   IF (SELECT reviewed_at FROM public.flagged_videos WHERE video_id='0000000d-0000-0000-0000-000000000002') IS NULL THEN RAISE EXCEPTION 'Review not stamped'; END IF;
+  -- Released videos leave the flag list; rejected ones stay until their files are gone and as a record.
+  IF EXISTS (SELECT 1 FROM public.flagged_videos WHERE status = 'released') THEN RAISE EXCEPTION 'Released rows still listed'; END IF;
+  IF (SELECT count(*) FROM public.flagged_videos) <> 1 THEN RAISE EXCEPTION 'Only the rejected video should remain'; END IF;
+  IF (SELECT string_agg(decision || ':' || coalesce(admin_note, ''), ',' ORDER BY video_id) FROM public.video_moderation_log)
+     <> 'released:Club lighting, fine,removed:Violence,released:' THEN
+    RAISE EXCEPTION 'Decisions not logged: %', (SELECT string_agg(decision || ':' || coalesce(admin_note, ''), ',' ORDER BY video_id) FROM public.video_moderation_log); END IF;
 END $$;
 
 SET LOCAL ROLE authenticated;
@@ -85,29 +91,45 @@ DO $$ BEGIN
   IF public.record_video_moderation('0000000d-0000-0000-0000-000000000001',false,array['other_unsafe'],'late',0.9,'test',1) <> 'approved' THEN RAISE EXCEPTION 'Late check overrode approval'; END IF;
 END $$;
 
+-- 4b. An approved video that is edited and flagged again comes back as a new row.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','0000000c-0000-0000-0000-000000000001',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+UPDATE public.videos SET title='Dark club set (edit)' WHERE id='0000000d-0000-0000-0000-000000000001';
+RESET ROLE;
+SELECT set_config('request.jwt.claim.role','service_role',true);
+SELECT public.record_video_moderation('0000000d-0000-0000-0000-000000000001',false,array['violence'],'Fight after the edit',0.9,'test',6);
+SELECT set_config('request.jwt.claim.role','',true);
+DO $$ BEGIN
+  IF (SELECT status::text || '|' || video_title FROM public.flagged_videos WHERE video_id='0000000d-0000-0000-0000-000000000001') <> 'flagged|Dark club set (edit)' THEN
+    RAISE EXCEPTION 'Re-flagged video not listed again'; END IF;
+END $$;
+-- An approved video can still be removed later with the SQL shortcut (it has no row until then).
+SELECT public.remove_flagged_video('0000000d-0000-0000-0000-000000000003','Removed after complaint');
+DO $$ BEGIN
+  IF (SELECT moderation_status FROM public.videos WHERE id='0000000d-0000-0000-0000-000000000003') <> 'removed' THEN RAISE EXCEPTION 'Late removal failed'; END IF;
+  IF (SELECT status::text FROM public.flagged_videos WHERE video_id='0000000d-0000-0000-0000-000000000003') <> 'removed' THEN RAISE EXCEPTION 'Late removal not listed'; END IF;
+END $$;
+-- Put video 1 back as it was for the clean-up checks.
+UPDATE public.flagged_videos SET status='released' WHERE video_id='0000000d-0000-0000-0000-000000000001';
+
 -- 5. File clean-up: the uploader's files of the rejected video, never a file still in use.
 INSERT INTO public.videos(id,user_id,title,video_url,thumbnail_url,moderation_status) VALUES
   ('0000000d-0000-0000-0000-000000000004','0000000c-0000-0000-0000-000000000001','Same cover','https://p.supabase.co/storage/v1/object/public/videos/0000000c-0000-0000-0000-000000000001/4.mp4','https://p.supabase.co/storage/v1/object/public/images/thumbnails/0000000c-0000-0000-0000-000000000001_2.jpg','legacy');
 SET LOCAL ROLE service_role;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM public.moderation_files_to_delete(10)) <> 1 THEN RAISE EXCEPTION 'Rejected video not queued'; END IF;
-  IF (SELECT jsonb_array_length(files) FROM public.moderation_files_to_delete(10)) <> 2 THEN RAISE EXCEPTION 'Shared cover should be kept'; END IF;
+  IF (SELECT count(*) FROM public.moderation_files_to_delete(10)) <> 2 THEN RAISE EXCEPTION 'Rejected videos not queued'; END IF;
+  IF (SELECT jsonb_array_length(files) FROM public.moderation_files_to_delete(10) WHERE video_id='0000000d-0000-0000-0000-000000000002') <> 2 THEN RAISE EXCEPTION 'Shared cover should be kept'; END IF;
   PERFORM public.record_moderation_file_deletion('0000000d-0000-0000-0000-000000000002', 'storage timeout');
-  IF (SELECT count(*) FROM public.moderation_files_to_delete(10)) <> 1 THEN RAISE EXCEPTION 'Failed deletion should be retried'; END IF;
+  IF (SELECT count(*) FROM public.moderation_files_to_delete(10)) <> 2 THEN RAISE EXCEPTION 'Failed deletion should be retried'; END IF;
   PERFORM public.record_moderation_file_deletion('0000000d-0000-0000-0000-000000000002');
+  PERFORM public.record_moderation_file_deletion('0000000d-0000-0000-0000-000000000003');
   IF EXISTS (SELECT 1 FROM public.moderation_files_to_delete(10)) THEN RAISE EXCEPTION 'Deleted files still queued'; END IF;
 END $$;
 RESET ROLE;
 DO $$ BEGIN
   IF (SELECT storage_deleted_at FROM public.flagged_videos WHERE video_id='0000000d-0000-0000-0000-000000000002') IS NULL THEN RAISE EXCEPTION 'Deletion time not shown'; END IF;
 END $$;
--- The SQL shortcut still works and queues files too.
-SELECT public.remove_flagged_video('0000000d-0000-0000-0000-000000000003','Changed my mind');
-SET LOCAL ROLE service_role;
-DO $$ BEGIN
-  IF (SELECT count(*) FROM public.moderation_files_to_delete(10)) <> 1 THEN RAISE EXCEPTION 'SQL removal not queued'; END IF;
-END $$;
-RESET ROLE;
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   BEGIN

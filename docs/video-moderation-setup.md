@@ -170,10 +170,14 @@ show older categories (`not_nightlife`, `other_unsafe`, `low_confidence`, `no_fr
 
 | Set `status` to | What happens |
 |---|---|
-| `released` | **Approved.** The video appears in every feed straight away (home, nearby, profiles, event pages). |
+| `released` | **Approved.** The video appears in every feed straight away (home, nearby, profiles, event pages), and its row leaves `flagged_videos` (refresh the table to see it go). |
 | `removed` | **Rejected.** The video disappears for everyone, including the uploader, straight away. Within a few minutes its video and cover files are deleted from Storage; `storage_deleted_at` then shows when. |
 
-`reviewed_at` and `reviewed_by` fill in automatically; write anything you like in `admin_note`.
+`reviewed_at` and `reviewed_by` fill in automatically; write anything you like in `admin_note`
+before changing the status. So `flagged_videos` only ever holds videos that are waiting (`flagged`)
+or rejected (`removed`). Every decision, including approvals, is kept in **`video_moderation_log`**.
+To take down a video that was already approved, run
+`select public.remove_flagged_video('<video id>', 'reason');` in the SQL editor.
 Only the uploader's own files are deleted (their folder in `videos`, their covers in
 `images/thumbnails`), and never a file another visible video still uses. If an uploader later
 edits an approved video, it goes back for a fresh check.
@@ -182,14 +186,14 @@ The same in the SQL editor:
 
 ```sql
 select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;  -- what is waiting
-select public.release_flagged_video('<video id>', 'Venue promo, fine');                   -- approve
+select public.release_flagged_video('<video id>', 'Venue promo, fine');                   -- approve (row leaves the list)
 select public.remove_flagged_video('<video id>', 'Street fight');                         -- reject
 ```
 
 ### Deploy this part
 
 ```bash
-supabase db push                                       # migration 20261211100000_moderation_dashboard_review.sql
+supabase db push                                       # migrations 20261211100000 and 20261211110000
 supabase functions deploy moderation-file-cleanup     # uses the existing MODERATION_WORKER_SECRET
 ```
 
