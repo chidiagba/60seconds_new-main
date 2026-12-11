@@ -4,6 +4,9 @@ import BookingDateInput from '@/features/tables/BookingDateInput';
 import { eventBookingBounds, eventTableSlots, eventCalendarDay, eventSlotLabel } from '@/utils/event-booking';
 import NativeShare from '@/lib/native-share';
 import EventTableManager from '@/features/event-tables/EventTableManager';
+import { SeatPicker } from '@/features/seating/SeatPicker';
+import { getEventSeating, takenSeats, type EventSeating } from '@/features/seating/api';
+import { seatBasket } from '@/features/seating/seats';
 import { markedPrice, currencyDigits } from '@/utils/commerce-rules';
 import React, { useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo-modules-core';
@@ -34,6 +37,9 @@ export default function SharedEventPage() {
   const [revision, setRevision] = useState(0);
   const [products, setProducts] = useState<any[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [seating, setSeating] = useState<EventSeating>(null);
+  const [seatPicks, setSeatPicks] = useState<Record<string, string[]>>({});
+  const [seatConflict, setSeatConflict] = useState<string[]>([]);
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -100,6 +106,7 @@ export default function SharedEventPage() {
   };
   useEffect(() => {
     setEvent(null); setProducts([]); setTables([]); setQuantities({}); setSeatCounts({}); setBookingSlot(null); setSlotReady(false);
+    setSeating(null); setSeatPicks({}); setSeatConflict([]);
   }, [id]);
   useEffect(() => {
     let active = true;
@@ -123,6 +130,7 @@ export default function SharedEventPage() {
         const currency = resolveEventCurrency(offers, data.event.currency);
         setEvent({ ...data.event, currency }); setProducts(offers); setTables(data.tables || []);
         setMinimumDuration(data.tables?.length ? Math.min(...data.tables.map((table: any) => table.booking_duration_minutes || 120)) : 120);
+        getEventSeating(String(data.event.id)).then(plan => { if (active) setSeating(plan); }).catch(() => { if (active) setSeating(null); });
       }
       setLoading(false);
     })().catch(() => { if (active) { setError('Unable to load event. Please try again.'); setLoading(false); } });
@@ -174,7 +182,7 @@ export default function SharedEventPage() {
     if (busyRef.current || pendingAttempt) return;
     if (!event || Date.now() >= eventBookingBounds(event).end.getTime()) { setClosedDialog(true); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address for your order and QR codes.'); return; }
-    const items = Object.entries(quantities).filter(([,q]) => q > 0).map(([id,quantity]) => ({id,quantity}));
+    const items = [...Object.entries(quantities).filter(([,q]) => q > 0).map(([id,quantity]) => ({id,quantity})), ...seatBasket(seatPicks, {})];
     const selectedTables = Object.entries(seatCounts).filter(([,q]) => q > 0).map(([id,quantity]) => ({id,quantity}));
     if (!items.length && !selectedTables.length) { setError('Select tickets, products or table seats first.'); return; }
     if (selectedTables.length && (!bookingSlot || !slotReady || bookingSlot.getTime() <= Date.now())) { setError('Choose an available booking date and time.'); return; }
@@ -198,10 +206,19 @@ export default function SharedEventPage() {
       if (data.completed) { setPaymentState('paid'); setNotice('Payment confirmed. Your purchase is being delivered by email.'); return; }
       setResumeUrl(data.url);
       await openCheckout(data.url);
-    } catch (error: any) { setError(error.message || 'Unable to open checkout. Check payment status before retrying.'); }
+    } catch (error: any) {
+      setError(error.message || 'Unable to open checkout. Check payment status before retrying.');
+      // Someone else took a chosen seat: show which ones in red so the buyer can pick others.
+      if (/taken/i.test(error.message || '') && seating) {
+        const picked = seating.sections.filter(s => seatPicks[s.productId]?.length);
+        const lists = await Promise.all(picked.map(s => takenSeats(String(event.id), s.id).catch(() => [] as string[])));
+        setSeatConflict(picked.flatMap((s, i) => (seatPicks[s.productId] ?? []).filter(k => lists[i].includes(k))));
+        getEventSeating(String(event.id)).then(setSeating).catch(() => undefined);
+      }
+    }
     finally { busyRef.current = false; setBusy(false); }
   };
-  const total = products.reduce((sum,p) => sum + markedPrice(Number(p.price),event?.currency)*(quantities[p.id] || 0),0) + tables.reduce((sum,t) => sum + markedPrice(Number(t.seat_price),event?.currency)*(seatCounts[t.id] || 0),0);
+  const total = products.reduce((sum,p) => sum + markedPrice(Number(p.price),event?.currency)*((quantities[p.id] || 0) + (seatPicks[p.id]?.length || 0)),0) + tables.reduce((sum,t) => sum + markedPrice(Number(t.seat_price),event?.currency)*(seatCounts[t.id] || 0),0);
   const bookable = event && ['open','published'].includes(event.status) && clock < eventBookingBounds(event).end.getTime();
   const button = { padding: 14, backgroundColor: '#ed365b', borderRadius: 8, marginTop: 12 } as const;
   const close = () => router.canGoBack() ? router.back() : router.replace('/(tabs)');
@@ -222,9 +239,16 @@ export default function SharedEventPage() {
       <TouchableOpacity style={button} onPress={shareEvent}><Text style={{color:'#fff'}}>Share event</Text></TouchableOpacity>
       {canEdit && <TouchableOpacity disabled={busy || pendingAttempt} style={button} onPress={() => router.push({ pathname: '/edit-event-media' as any, params: { id } })}><Text style={{color:'#fff'}}>Edit event images & video</Text></TouchableOpacity>}
       {!bookable && <Text style={{color:'#ffaaaa',marginTop:16}}>Bookings are closed for this event.</Text>}
+      {seating && seating.sections.some(s => s.onSale) && <>
+        <Text style={{color:'#fff',fontSize:22,marginTop:24,marginBottom:10}}>Choose your seats</Text>
+        <SeatPicker eventId={String(event.id)} seating={seating} picks={seatPicks} counts={quantities} disabled={busy || pendingAttempt || !bookable}
+          conflict={seatConflict}
+          onPicksChange={(productId, seats) => { setSeatPicks(p => ({...p,[productId]:seats})); setSeatConflict(c => c.filter(k => seats.includes(k))); }}
+          onCountChange={(productId, count) => setQuantities(q => ({...q,[productId]:count}))} />
+      </>}
       <Text style={{color:'#fff',fontSize:22,marginTop:24}}>Tickets, drinks & other offers</Text>
-      {!products.length && <Text style={{color:'#ccc',marginTop:12}}>No tickets, drinks or other offers are listed for this event.</Text>}
-      {products.map(p => <View key={p.id} style={{paddingVertical:20,borderBottomWidth:1,borderBottomColor:'#444'}}>
+      {!products.filter(p => !seating?.sections.some(s => s.productId === p.id)).length && <Text style={{color:'#ccc',marginTop:12}}>{seating ? 'No other tickets or offers are listed for this event.' : 'No tickets, drinks or other offers are listed for this event.'}</Text>}
+      {products.filter(p => !seating?.sections.some(s => s.productId === p.id)).map(p => <View key={p.id} style={{paddingVertical:20,borderBottomWidth:1,borderBottomColor:'#444'}}>
         <Text style={{color:'#fff',fontSize:18}}>{p.name}</Text>
         <Text style={{color:'#aaa'}}>{p.type === 'ticket' ? 'Ticket' : p.type === 'drink' ? 'Drink' : p.type === 'reservation' ? 'Table / reservation offer' : 'Other offer'}</Text>
         <Text style={{color:'#ccc'}}>{(markedPrice(Number(p.price),event.currency)).toFixed(currencyDigits(event.currency))} {event.currency} · {p.available_quantity > 0 ? `${p.available_quantity} available` : 'Sold out'}</Text>
