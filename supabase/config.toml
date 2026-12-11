@@ -530,3 +530,10 @@ verify_jwt = false
 
 [functions.moderate-video]
 verify_jwt = false
+
+[functions.email-analytics-report]
+verify_jwt = false
+import_map = "./functions/email-analytics-report/deno.json"
+
+[functions.moderation-file-cleanup]
+verify_jwt = false

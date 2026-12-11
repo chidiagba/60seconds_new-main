@@ -4057,6 +4057,11 @@ fdir@^6.5.0:
   resolved "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz"
   integrity sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==
 
+fflate@0.8.2:
+  version "0.8.2"
+  resolved "https://registry.npmjs.org/fflate/-/fflate-0.8.2.tgz"
+  integrity sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==
+
 "ffmpeg-kit-react-native@https://github.com/lufinkey/ffmpreg-kit-react-native":
   version "6.0.2"
   resolved "git+ssh://git@github.com/lufinkey/ffmpreg-kit-react-native.git#0eb8849ff6a4e6bd3ccb4a24fc5ade19244fa1e0"

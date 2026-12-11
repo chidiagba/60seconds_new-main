@@ -1,4 +1,5 @@
 import { venueCoordinates } from '@/utils/venue-location';
+import { recordContentView } from '@/utils/view-tracking';
 import AvatarImage from '@/components/AvatarImage';
 import { logger } from '@/lib/logger';
 import EventTableManager from '@/features/event-tables/EventTableManager';
@@ -60,6 +61,8 @@ const { width } = Dimensions.get("window");
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  // This screen shows a video; count the view for the uploader's analytics (anonymous).
+  useEffect(() => { recordContentView('video', id); }, [id]);
   const {
     likeVideo,
     videos,

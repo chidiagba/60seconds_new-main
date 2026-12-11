@@ -34,6 +34,17 @@ export default function PrivacyScreen() {
           Your account data is stored securely (e.g., email, username, profile). We do not sell personal data.
         </Text>
 
+        <Text style={styles.h}>Views and business analytics</Text>
+        <Text style={styles.p}>
+          When you open an event page, a video or a business's QR page, we count an anonymous view so the business can see
+          how many people looked at its offers. The app keeps a random code on your device for this; we store only a scrambled
+          version of it, never your account, name or location, and each page counts once per day. Views are deleted after 13 months.
+        </Text>
+        <Text style={styles.p}>
+          Businesses also see figures about their own sales. Customers with an account may appear by name in a business's list of
+          top customers; guests appear only with a shortened email address (for example a***@example.com).
+        </Text>
+
         <Text style={styles.h}>Contact</Text>
         <Text style={styles.p}>
           For legal contact, see “Imprint”.
