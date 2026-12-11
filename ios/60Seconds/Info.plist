@@ -19,7 +19,7 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>120.0.0</string>
+	<string>122.0.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -33,7 +33,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>120</string>
+	<string>122</string>
 	<key>GMSApiKey</key>
 	<string>$(GOOGLE_MAPS_IOS_API_KEY)</string>
 	<key>LSMinimumSystemVersion</key>
@@ -42,6 +42,8 @@
 	<array>
 		<string>twint</string>
 		<string>whatsapp</string>
+		<string>instagram</string>
+		<string>instagram-stories</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>

@@ -886,6 +886,16 @@ export const videoService = {
     return videoWithProfile;
   },
 
+  async getNearbyVideos(latitude: number, longitude: number, radiusKm: number, limit = 20, offset = 0) {
+    const { data, error } = await supabase.rpc('nearby_video_feed', { latitude, longitude, radius_km: radiusKm, page_limit: limit, page_offset: offset });
+    if (error) throw error;
+    const rows = (data || []) as any[];
+    if (!rows.length) return [];
+    const { data: profiles } = await fetchProfilesForVideoByIds([...new Set<string>(rows.map(row => row.user_id))]);
+    const byId = new Map((profiles || []).map((profile: any) => [profile.id, profile]));
+    return Promise.all(rows.map(async row => ({ ...await this.normalizeVideoRecord(row), profiles: byId.get(row.user_id) || null })));
+  },
+
   async getVideos(limit = 20, offset = 0, seed?: string) {
     const { data: videosData, error: videosError } = await loadVideoFeed(limit, offset, seed);
 
@@ -1118,7 +1128,7 @@ export const videoService = {
       queryBuilder = queryBuilder.overlaps('hashtags', filters.hashtags);
     }
 
-    const { data: videosData, error: videosError } = await queryBuilder.order('created_at', { ascending: false });
+    const { data: videosData, error: videosError } = await queryBuilder.order('created_at', { ascending: false }).limit(30);
 
     if (videosError) {
       logger.error('Error searching videos:', videosError);
@@ -1380,7 +1390,10 @@ export const ticketReceiptService = {
     if (!normalizedQrCode) throw new Error('Invalid QR code.');
 
     const isTableBooking = normalizedQrCode.startsWith('TABLE:');
-    const { data, error } = isTableBooking
+    const isVenueBooking = normalizedQrCode.startsWith('RESERVATION:');
+    const { data, error } = isVenueBooking
+      ? await supabase.rpc('redeem_venue_table_booking', { booking_qr_code: normalizedQrCode })
+      : isTableBooking
       ? await supabase.rpc('redeem_event_table_booking', { booking_qr_code: normalizedQrCode })
       : await supabase.rpc('redeem_ticket', { receipt_qr_code: normalizedQrCode });
 
@@ -1472,6 +1485,7 @@ export const eventService = {
       .insert({
         ...event,
         creator_id: user.id, // Add creator_id field
+        timezone: (event as any).timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         current_attendees: 0,
         is_public: event.is_public ?? true,
         requires_approval: event.requires_approval ?? false,
@@ -1593,7 +1607,7 @@ export const eventService = {
         .lte('start_date', filters.dateRange.end);
     }
 
-    const { data, error } = await queryBuilder.order('start_date', { ascending: true });
+    const { data, error } = await queryBuilder.order('start_date', { ascending: true }).limit(30);
 
     if (error) {
       logger.error('Error searching events:', error);
@@ -1770,7 +1784,7 @@ export const searchService = {
         .lte('start_date', filters.dateRange.end);
     }
 
-    const { data, error } = await queryBuilder.order('start_date', { ascending: true });
+    const { data, error } = await queryBuilder.order('start_date', { ascending: true }).limit(30);
 
     if (error) {
       logger.error('Error searching events:', error);
@@ -1807,7 +1821,7 @@ export const searchService = {
       queryBuilder = queryBuilder.overlaps('hashtags', filters.hashtags);
     }
 
-    const { data, error } = await queryBuilder.order('created_at', { ascending: false });
+    const { data, error } = await queryBuilder.order('created_at', { ascending: false }).limit(30);
 
     if (error) {
       logger.error('Error searching videos:', error);
@@ -1837,7 +1851,7 @@ export const searchService = {
     }
 
     const { data, error } = await queryBuilder
-      .order('followers_count', { ascending: false });
+      .order('followers_count', { ascending: false }).limit(30);
 
     if (error) {
       logger.error('Error searching users:', error);
@@ -1974,95 +1988,14 @@ export const voucherService = {
 
 // Storage operations for file uploads
 export const storageService = {
-  async ensureBucketExists(bucketName: string, isPublic = true) {
-    try {
-      // Check if bucket exists
-      const { data: buckets, error: listError } = await supabase.storage.listBuckets();
-
-      if (listError) {
-        logger.error('Error listing buckets:', listError);
-        // If we can't list buckets, assume they exist and continue
-        // This handles cases where RLS policies prevent listing
-        logger.debug(`Assuming bucket ${bucketName} exists due to listing error`);
-        return;
-      }
-
-      const bucketExists = buckets?.some(bucket => bucket.name === bucketName);
-
-      if (!bucketExists) {
-        logger.debug(`Bucket ${bucketName} does not exist, but skipping creation due to RLS restrictions`);
-        logger.debug(`Please ensure the bucket is created manually in Supabase Dashboard or via the RLS setup script`);
-        // Don't attempt to create bucket programmatically as it will fail with RLS
-        // The bucket should be created via the SQL script or Supabase Dashboard
-        return;
-      } else {
-        logger.debug(`Bucket ${bucketName} already exists`);
-      }
-    } catch (error) {
-      logger.error(`Error ensuring bucket ${bucketName} exists:`, error);
-      // If it's an RLS error, assume bucket exists and continue
-      if (error instanceof Error && (error.message?.includes('row-level security') || error.message?.includes('permission'))) {
-        logger.debug(`Assuming bucket ${bucketName} exists due to RLS restrictions`);
-        return;
-      }
-      // For other errors, don't throw - just log and continue
-      logger.debug(`Continuing with upload assuming bucket ${bucketName} exists`);
-    }
-  },
-
   async uploadVideo(file: ArrayBuffer, fileName: string, contentType: string) {
-    try {
-      // Ensure the videos bucket exists
-      await this.ensureBucketExists('videos', true);
-
-      logger.debug(`Uploading video: ${fileName} (${contentType})`);
-
-      const { data, error } = await supabase.storage
-        .from('videos')
-        .upload(fileName, file, {
-          contentType,
-          upsert: false
-        });
-
-      if (error) {
-        logger.error('Error uploading video:', error);
-
-        // If it's a bucket not found error, try to create the bucket and retry
-        if (error.message?.includes('Bucket not found') || error.message?.includes('bucket does not exist')) {
-          logger.debug('Bucket not found, creating and retrying...');
-          await this.ensureBucketExists('videos', true);
-
-          // Retry the upload
-          const { data: retryData, error: retryError } = await supabase.storage
-            .from('videos')
-            .upload(fileName, file, {
-              contentType,
-              upsert: false
-            });
-
-          if (retryError) {
-            logger.error('Error on retry upload:', retryError);
-            throw retryError;
-          }
-
-          return retryData;
-        }
-
-        throw error;
-      }
-
-      logger.debug('Video uploaded successfully:', data);
-      return data;
-    } catch (error) {
-      logger.error('Error in uploadVideo:', error);
-      throw error;
-    }
+    const { data, error } = await supabase.storage.from('videos').upload(fileName, file, { contentType, upsert: false });
+    if (error) throw error;
+    return data;
   },
 
   async getVideoUrl(filePath: string) {
     try {
-      // Ensure the videos bucket exists
-      await this.ensureBucketExists('videos', true);
 
       const { data } = supabase.storage
         .from('videos')
@@ -2078,58 +2011,13 @@ export const storageService = {
   },
 
   async uploadImage(file: ArrayBuffer, fileName: string, contentType: string, bucket = 'images') {
-    try {
-      // Ensure the bucket exists
-      await this.ensureBucketExists(bucket, true);
-
-      logger.debug(`Uploading image: ${fileName} to bucket: ${bucket}`);
-
-      const { data, error } = await supabase.storage
-        .from(bucket)
-        .upload(fileName, file, {
-          contentType,
-          upsert: false
-        });
-
-      if (error) {
-        logger.error('Error uploading image:', error);
-
-        // If it's a bucket not found error, try to create the bucket and retry
-        if (error.message?.includes('Bucket not found') || error.message?.includes('bucket does not exist')) {
-          logger.debug('Bucket not found, creating and retrying...');
-          await this.ensureBucketExists(bucket, true);
-
-          // Retry the upload
-          const { data: retryData, error: retryError } = await supabase.storage
-            .from(bucket)
-            .upload(fileName, file, {
-              contentType,
-              upsert: false
-            });
-
-          if (retryError) {
-            logger.error('Error on retry upload:', retryError);
-            throw retryError;
-          }
-
-          return retryData;
-        }
-
-        throw error;
-      }
-
-      logger.debug('Image uploaded successfully:', data);
-      return data;
-    } catch (error) {
-      logger.error('Error in uploadImage:', error);
-      throw error;
-    }
+    const { data, error } = await supabase.storage.from(bucket).upload(fileName, file, { contentType, upsert: false });
+    if (error) throw error;
+    return data;
   },
 
   async getImageUrl(filePath: string, bucket = 'images') {
     try {
-      // Ensure the bucket exists
-      await this.ensureBucketExists(bucket, true);
 
       const { data } = supabase.storage
         .from(bucket)

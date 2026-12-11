@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import {loadTicketSellers,TicketSeller} from '@/lib/ticket-seller';
 import {Image} from 'expo-image';
 import React from 'react';
@@ -19,7 +20,39 @@ export default function OrderDetailsScreen(){
  const [seller,setSeller]=React.useState<TicketSeller|undefined>();
  const [tableBookings,setTableBookings]=React.useState<any[]>([]);
  const [cancelVisible,setCancelVisible]=React.useState(false),[cancelReason,setCancelReason]=React.useState('');
- const load=React.useCallback(async()=>{if(!id)return;setLoading(true);setError('');try{const data:any=await orderService.getOrder(id);setOrder(data);const {data:rs,error:re}=await supabase.from('ticket_receipts').select('*').eq('order_id',id).order('issued_at');if(re)throw re;setReceipts(rs||[]);const {data:bookings,error:bookingError}=await supabase.from('event_table_bookings').select('id,event_id,order_id,table_name,seats,state,qr_code,checked_in_at').eq('order_id',id).eq('state','confirmed').order('created_at');if(bookingError)throw bookingError;const eventIds=Array.from(new Set((bookings||[]).map((booking:any)=>booking.event_id).filter(Boolean)));let events:any[]=[];if(eventIds.length){const {data:eventRows,error:eventError}=await supabase.from('events').select('id,event_name,start_date,end_date,location_name').in('id',eventIds);if(eventError)throw eventError;events=eventRows||[];}const eventById=new Map(events.map((event:any)=>[event.id,event]));setTableBookings((bookings||[]).map((booking:any)=>({...booking,event:eventById.get(booking.event_id)})));const sellerId=data.business_id||rs?.[0]?.owner_id;setSeller((await loadTicketSellers(supabase,[sellerId])).get(sellerId));if(data?.user_id){const {data:p}=await supabase.from('profiles').select('id,full_name,username,email,avatar_url,business_name').eq('id',data.user_id).maybeSingle();setBuyer(p);}}catch(e){setError(e instanceof Error?e.message:'Unable to load order.');}finally{setLoading(false);}},[id]);
+ const load=React.useCallback(async()=>{
+  if(!id)return;
+  setLoading(true);setError('');setOrder(null);setReceipts([]);setTableBookings([]);setSeller(undefined);setBuyer(null);
+  const optional=async<T,>(label:string,work:()=>Promise<T>,fallback:T):Promise<T>=>{
+   try{return await work();}catch(e){logger.warn(`[order] ${label} unavailable`,e);return fallback;}
+  };
+  try{
+   const data:any=await orderService.getOrder(id);setOrder(data);
+   const rs=await optional<any[]>('receipts',async()=>{
+    const result=await supabase.from('ticket_receipts').select('*').eq('order_id',id).order('issued_at');
+    if(result.error)throw result.error;return result.data||[];
+   },[]);setReceipts(rs);
+   const bookings=await optional<any[]>('table bookings',async()=>{
+    // Select existing columns across schema versions; checked_in_at is optional.
+    const result=await supabase.from('event_table_bookings').select('*').eq('order_id',id).eq('state','confirmed').order('created_at');
+    if(result.error)throw result.error;return result.data||[];
+   },[]);
+   const events=await optional<any[]>('events',async()=>{
+    const ids=Array.from(new Set(bookings.map(b=>b.event_id).filter(Boolean)));
+    if(!ids.length)return [];
+    const result=await supabase.from('events').select('id,event_name,start_date,end_date,location_name').in('id',ids);
+    if(result.error)throw result.error;return result.data||[];
+   },[]);
+   const eventById=new Map(events.map(event=>[event.id,event]));
+   setTableBookings(bookings.map(booking=>({...booking,event:eventById.get(booking.event_id)})));
+   setSeller(await optional('seller',async()=>{const sellerId=data.business_id||rs[0]?.owner_id;return (await loadTicketSellers(supabase,[sellerId])).get(sellerId);},undefined));
+   if(data?.user_id)setBuyer(await optional('buyer',async()=>{
+    const result=await supabase.from('profiles').select('id,full_name,username,email,avatar_url,business_name').eq('id',data.user_id).maybeSingle();
+    if(result.error)throw result.error;return result.data;
+   },null));
+  }catch(e){logger.error('[order] failed to load',e);setError(e && typeof e==='object' && 'message' in e ? String(e.message):'Unable to load order.');}
+  finally{setLoading(false);}
+ },[id]);
  useFocusEffect(React.useCallback(()=>{void load();},[load]));
  React.useEffect(()=>{const channel=supabase.channel(`order-detail-${id}`).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`id=eq.${id}`},()=>{void load();}).on('postgres_changes',{event:'*',schema:'public',table:'ticket_receipts',filter:`order_id=eq.${id}`},()=>{void load();}).on('postgres_changes',{event:'*',schema:'public',table:'event_table_bookings',filter:`order_id=eq.${id}`},()=>{void load();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[id,load]);
  const executeCancellation=async(reason:string)=>{setSaving(true);try{await orderService.manageBusinessOrder(String(id),'cancelled',reason);setCancelVisible(false);setCancelReason('');await load();}catch(e){Alert.alert('Order not updated',e instanceof Error?e.message:'Please try again.');}finally{setSaving(false);}};

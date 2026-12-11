@@ -1,0 +1,119 @@
+60Seconds attachment bug fixes — 26 November 2026
+
+Scope
+Read 60Seconds_Bug_Fixes.pdf as the issue report and 60seconds-fixes.pdf as
+proposed implementation guidance. The unrelated influencer-attribution text in
+the IDE was not treated as a request to change attribution or release the app.
+Initial git working tree was clean. No production changes were deployed.
+
+A. Order details
+The required order fetch is preserved. Receipt, table-booking, event, seller and
+buyer enrichment now fail independently. Event lookup failure preserves the table
+reservation and its QR code. Optional state is reset on reload. Plain PostgREST
+error messages from the required order lookup now reach the error display.
+Selecting booking rows without a mandatory checked_in_at projection supports
+older schemas while retaining the field on current schemas.
+
+Read-only remote checks:
+- Linked Supabase project matches the app's configured Supabase host.
+- Migration history records both 20261014100000 and 20261113100000 as applied.
+  The PDF's missing-migration explanation is not established for this target.
+- Zero-row anonymous REST checks succeed for receipt and event columns.
+- Anonymous table-booking reads return permission denied (42501). No permissions
+  were relaxed. Signed-in buyer/seller access still needs device verification.
+
+B. iOS video watermark export
+Native render dimensions round upward to even sizes. Output validation compares
+against the requested render size with a two-pixel tolerance and requires output
+audio only when the source has enabled, playable audio. Errors include dimensions
+and audio counts. The FFmpeg fallback tries h264_videotoolbox first on iOS, retains
+libx264 as a fallback, and offers an Android hardware fallback. Audio is encoded
+to AAC. The installed iOS libavcodec binary contains h264_videotoolbox; an
+exact-name scan found no libx264 encoder string. Padding handles odd sizes without cropping the source image.
+
+C. Page previews and Instagram Stories
+Added a Vercel Edge preview handler for public event/video metadata, with HTML
+escaping, HTTPS images, bounded fetches, safe fallback metadata and anon-only
+Supabase access. Crawler rewrites precede the SPA fallback and leave API routes
+intact. Instagram in-app browsers are explicitly covered by a routing regression
+test so regular visitors still receive the app. The default preview image is
+included in the web export.
+Added a Page to Story action, gated by EXPO_PUBLIC_FACEBOOK_APP_ID. It explicitly
+copies the URL, prepares the thumbnail or color background, opens the Story
+composer, and instructs the user to add a Link sticker. Cancellation is not
+counted as success. Native launch failures reach the user-facing fallback. Both native and Expo iOS configurations include Instagram
+query schemes. A repeatable postinstall patch fixes the installed iOS Story
+bridge: it keeps the page URL as pasteable text alongside Story assets and
+returns the object result expected by the JavaScript SDK. The bridge resolves
+from UIApplication's completion callback. No new dependencies were added.
+
+A plain page URL does not become Instagram Feed/Reel media. Use the video-sharing
+buttons for those destinations; use Page to Story for the Story composer.
+Sharing-library API reference:
+https://react-native-share.github.io/react-native-share/docs/share-single
+Vercel caching reference (Vary support):
+https://vercel.com/docs/caching/cdn-cache
+
+Verification
+- npm test: PASS, 265 tests, zero failures/skips (20 new regression tests).
+- npm run typecheck: PASS.
+- npm run lint: PASS; includes the new API directory.
+- git diff --check: PASS.
+- plutil -lint ios/60Seconds/Info.plist: PASS.
+- Web production export: PASS. Temporary Metro config disabled Watchman to avoid
+  the local Watchman stall; repository Metro configuration was unchanged.
+- Live public event and video preview-handler checks: PASS (HTTP 200,
+  page-specific titles and OG image metadata). This ran the local handler
+  against real public records; it does not prove a deployed crawler response.
+- iOS simulator compilation: PASS, full 60Seconds workspace, Debug x86_64,
+  unsigned simulator build. Both the changed Swift watermark module and patched
+  Objective-C Instagram Stories bridge compiled. This is not a signed release
+  archive or a physical-device sharing test.
+  Artifact: /tmp/60s-bug-ios-build/Build/Products/Debug-iphonesimulator/60Seconds.app
+  Build settings: ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO.
+  An initial dual-architecture run was interrupted to use the host architecture;
+  the subsequent complete workspace build exited successfully.
+
+Logs from this session
+/tmp/60s-bug-tests.log
+/tmp/60s-bug-typecheck.log
+/tmp/60s-bug-lint.log
+/tmp/60s-bug-web-build.log
+/tmp/60s-bug-ios-build.log
+/tmp/60s-bug-migrations.log
+/tmp/60s-bug-preview-live.log
+/tmp/60s-bug-schema-live.log
+
+Remaining release acceptance
+1. Configure the real Meta app ID in the build environment for Page to Story.
+2. Deploy the web build and API with public Supabase environment variables, then
+   verify real shared URLs in Meta Sharing Debugger and refresh cached previews.
+3. Build/distribute a new native iOS app; the Swift changes require a new binary.
+4. Test signed-in product/ticket/table orders as buyer and seller. Check the
+   actual failing account if any required order fetch still returns an error.
+5. On actual iOS and Android devices, share normal camera video, screen recording,
+   WhatsApp-origin video, odd-size/rotated video, alternate-audio and silent clips.
+   Confirm the watermark, orientation, audio and chosen social destination.
+6. Verify Page to Story with the configured Meta app and installed Instagram.
+
+Status: code fixes implemented; production/device acceptance is outstanding.
+No production migration, website deployment or store submission was performed.
+
+Changed files
+.env.example
+api/share-preview.ts
+app.json
+app/order/[id].tsx
+components/ShareModal.tsx
+docs/bug-fixes-2026-11-26.txt
+ios/60Seconds/Info.plist
+lib/share-webpage.ts
+modules/native-video-watermark/ios/NativeVideoWatermarkModule.swift
+package.json
+public/og-default.png
+scripts/lint-source.cjs
+scripts/patch-instagram-stories.js
+tests/attachment-bug-fixes.test.cjs
+utils/video-watermark.ts
+utils/watermark-layout.ts
+vercel.json

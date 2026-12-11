@@ -62,8 +62,9 @@ export default function BookTableScreen({ route, navigation }: Props) {
     if (!table) return;
     let active = true;
     setAvailabilityReady(false);
-    const to = new Date(day); to.setDate(to.getDate()+2);
-    getBusyRanges(table.venue_id, day, to).then(ranges=>{
+    const from = new Date(Math.min(day.getTime(), days[0].getTime()));
+    const to = new Date(Math.max(day.getTime(), days[days.length - 1].getTime())); to.setDate(to.getDate()+2);
+    getBusyRanges(table.venue_id, from, to).then(ranges=>{
       if (active) { setBusy(ranges); setAvailabilityReady(true); }
     }).catch(e=>{ if (active) Alert.alert('Could not load availability', errorMessage(e)); });
     return () => { active = false; };
@@ -120,7 +121,7 @@ export default function BookTableScreen({ route, navigation }: Props) {
               key={d.toISOString()}
               label={dayLabel(d)}
               selected={d.getTime() === day.getTime()}
-              disabled={!buildSlotsForNight(d).some(slot => withinBookingWindow(table, slot))}
+              disabled={!availabilityReady || !buildSlotsForNight(d).some(slot => free(slot))}
               onPress={() => {
                 setDay(d);
                 setSlot(null);

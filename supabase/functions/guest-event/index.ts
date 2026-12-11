@@ -1,3 +1,4 @@
+import { reservationError } from '../_shared/reservation-errors.ts';
 import { createWebEventCheckout, webEventCheckoutStatus } from '../_shared/web-event-checkout.ts';
 import { corsForRequest } from '../_shared/cors.ts';
 import { initializeGuestPaystack } from '../_shared/guest-paystack.ts';
@@ -38,7 +39,7 @@ Deno.serve(async req => {
       if (String(table.currency).toUpperCase() === 'NGN') {
         if (!Deno.env.get('PAYSTACK_SECRET_KEY')) return reply({error:'Paystack payments are unavailable'},409);
         const {data: order,error: reserveError} = await db.rpc('reserve_venue_order',{table_key:input.tableId,guest_key:auth.user.id,arrival:input.startsAt,party:input.partySize,buyer_name:input.name,buyer_email:input.email,note:input.note || null});
-        if (reserveError) return reply({error:'Request could not be completed'},400);
+        if (reserveError) return reply({error:reservationError(reserveError)},400);
         return reply(await initializeGuestPaystack(db,order,`/tables/venue?venueId=${table.venue_id}`));
       }
       const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {maxNetworkRetries:2});
@@ -47,8 +48,10 @@ Deno.serve(async req => {
       const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
       if (!account.charges_enabled || !account.payouts_enabled) return reply({error:'Business payments are unavailable'},409);
       const {data: order,error: reserveError} = await db.rpc('reserve_venue_order',{table_key:input.tableId,guest_key:auth.user.id,arrival:input.startsAt,party:input.partySize,buyer_name:input.name,buyer_email:input.email,note:input.note || null});
-      if (reserveError) return reply({error:'Request could not be completed'},400);
+      if (reserveError) return reply({error:reservationError(reserveError)},400);
       const base = (Deno.env.get('PUBLIC_EVENT_BASE_URL') || 'https://events.60secondsapp.io').replace(/\/$/,'');
+      const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: owner.stripe_connected_account_id }).eq('order_id', order.id);
+      if (settlementError) throw settlementError;
       let session: Stripe.Checkout.Session;
       try {
         session = await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card'],customer_email:order.guest_email,
@@ -66,7 +69,7 @@ Deno.serve(async req => {
       return reply({url:session.url});
     }
     if (!/^[0-9a-f-]{36}$/i.test(input.eventId || '')) return reply({ error: 'Invalid event' },400);
-    const { data: event, error } = await db.from('events').select('id,event_name,description,image_url,start_date,end_date,location_name,currency,business_id,user_id,status,video:videos!events_video_id_fkey(video_url,thumbnail_url)').eq('id',input.eventId).eq('is_public',true).single();
+    const { data: event, error } = await db.from('events').select('id,event_name,description,image_url,start_date,end_date,timezone,location_name,currency,business_id,user_id,status,video:videos!events_video_id_fkey(video_url,thumbnail_url,moderation_status)').eq('id',input.eventId).eq('is_public',true).single();
     if (error || !event || !['published','open','completed','closed'].includes(event.status)) return reply({ error: 'Event unavailable' },404);
     const expiry = Date.parse(event.end_date || event.start_date) + 48*60*60*1000;
     if (eventShareExpired(event.end_date,event.start_date)) return reply({ error: 'This event link has expired' },410);
@@ -74,12 +77,17 @@ Deno.serve(async req => {
     if (productError) throw productError;
     event.currency = resolveEventCurrency(products || [], event.currency);
     const video = Array.isArray(event.video) ? event.video[0] : event.video;
-    event.image_url ||= video?.thumbnail_url;
+    if (video && !['approved','legacy'].includes(video.moderation_status)) { event.video = null; if (event.image_url === video.thumbnail_url) event.image_url = null; }
+    event.image_url ||= video && ['approved','legacy'].includes(video.moderation_status) ? video.thumbnail_url : null;
     if (input.startsAt && !Number.isFinite(Date.parse(input.startsAt))) return reply({ error: 'Choose a valid booking time' },400);
     const { data: tables, error: tableError } = input.startsAt
       ? await db.rpc('event_table_slot_inventory', { event_key: event.id, arrival: input.startsAt })
       : await db.rpc('event_table_inventory', { event_key: event.id });
-    if (tableError) throw tableError;
+    if (tableError) return reply({ error: reservationError(tableError) }, 400);
+    const { data: configuration, error: configError } = await db.from('event_tables').select('id,booking_duration_minutes').eq('event_id',event.id).eq('is_active',true);
+    if (configError) throw configError;
+    const durations = new Map((configuration || []).map(t => [t.id,t.booking_duration_minutes]));
+    for (const table of tables || []) table.booking_duration_minutes = durations.get(table.id);
     if (input.action !== 'checkout') return reply({ event, products: products || [], tables: tables || [], expiresAt: new Date(expiry).toISOString() });
     if (input.paymentMethod || input.buyerRegion || input.requestKey) {
       const result = await createWebEventCheckout(db, event, input);
@@ -89,7 +97,7 @@ Deno.serve(async req => {
     if (String(event.currency).toUpperCase() === 'NGN') {
       if (!Deno.env.get('PAYSTACK_SECRET_KEY')) return reply({error:'Paystack payments are unavailable'},409);
       const {data: order,error: reserveError} = await db.rpc('reserve_event_order',{event_key:event.id,buyer_email:String(input.email || '').trim(),requested_items:input.items || [],requested_tables:(input.tables || []).map((t:any)=>({...t,startsAt:input.startsAt}))});
-      if (reserveError) return reply({error:'Request could not be completed'},400);
+      if (reserveError) return reply({error:reservationError(reserveError)},400);
       return reply(await initializeGuestPaystack(db,order,`/web-event/${event.id}`));
     }
     const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { maxNetworkRetries: 2 });
@@ -99,7 +107,9 @@ Deno.serve(async req => {
     const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
     if (!account.charges_enabled || !account.payouts_enabled) return reply({ error: 'Seller payments are not available yet' },409);
     const { data: order, error: reserveError } = await db.rpc('reserve_event_order',{ event_key: event.id, buyer_email: String(input.email || '').trim(), requested_items: input.items || [], requested_tables: (input.tables || []).map((t:any)=>({...t,startsAt:input.startsAt})) });
-    if (reserveError) return reply({ error: 'Request could not be completed' },400);
+    if (reserveError) return reply({ error: reservationError(reserveError) },400);
+    const { error: eventSettlementError } = await db.from('guest_checkouts').update({ stripe_destination: owner.stripe_connected_account_id }).eq('order_id', order.id);
+    if (eventSettlementError) throw eventSettlementError;
     let session: Stripe.Checkout.Session;
     try {
       const base = (Deno.env.get('PUBLIC_EVENT_BASE_URL') || 'https://events.60secondsapp.io').replace(/\/$/,'');

@@ -2,7 +2,7 @@
   "expo": {
     "name": "60Seconds",
     "slug": "nightvibe-nightlife-video-platform",
-    "version": "120.0.0",
+    "version": "122.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "myapp",
@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.sixtyseconds.nightlife",
-      "buildNumber": "120",
+      "buildNumber": "122",
       "config": {},
       "infoPlist": {
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow $(PRODUCT_NAME) to use your location.",
@@ -24,7 +24,9 @@
         "NSLocationWhenInUseUsageDescription": "Allow $(PRODUCT_NAME) to use your location.",
         "LSApplicationQueriesSchemes": [
           "twint",
-          "whatsapp"
+          "whatsapp",
+          "instagram",
+          "instagram-stories"
         ],
         "NSLocalNetworkUsageDescription": "Allow $(PRODUCT_NAME) to connect to local network devices for development server access.",
         "NSBonjourServices": [
@@ -45,8 +47,8 @@
       }
     },
     "android": {
-      "versionCode": 120,
-      "versionName": "120.0.0",
+      "versionCode": 122,
+      "versionName": "122.0.0",
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",

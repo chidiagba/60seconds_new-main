@@ -138,7 +138,8 @@ public final class NativeVideoWatermarkModule: Module {
     exporter.shouldOptimizeForNetworkUse = true
     if let composition = videoComposition.mutableCopy() as? AVMutableVideoComposition {
       let transformed = videoTrack.naturalSize.applying(videoTrack.preferredTransform)
-      composition.renderSize = CGSize(width: abs(transformed.width), height: abs(transformed.height))
+      func even(_ value: CGFloat) -> CGFloat { max(2, ceil(abs(value) / 2) * 2) }
+      composition.renderSize = CGSize(width: even(transformed.width), height: even(transformed.height))
       if videoTrack.minFrameDuration.isValid && videoTrack.minFrameDuration.seconds > 0 {
         composition.frameDuration = videoTrack.minFrameDuration
       } else if videoTrack.nominalFrameRate > 0 {
@@ -158,13 +159,15 @@ public final class NativeVideoWatermarkModule: Module {
           promise.reject("E_OUTPUT_VIDEO", "The exported video track is missing")
           return
         }
-        let expected = videoTrack.naturalSize.applying(videoTrack.preferredTransform)
+        let expected = exporter.videoComposition?.renderSize ?? videoTrack.naturalSize.applying(videoTrack.preferredTransform)
         let actual = exportedTrack.naturalSize.applying(exportedTrack.preferredTransform)
-        guard abs(abs(expected.width) - abs(actual.width)) < 1,
-              abs(abs(expected.height) - abs(actual.height)) < 1,
-              exportedAsset.tracks(withMediaType: .audio).count >= asset.tracks(withMediaType: .audio).count else {
+        let sourceAudio = asset.tracks(withMediaType: .audio).filter { $0.isEnabled && $0.isPlayable }.count
+        let outputAudio = exportedAsset.tracks(withMediaType: .audio).count
+        guard abs(abs(expected.width) - abs(actual.width)) <= 2,
+              abs(abs(expected.height) - abs(actual.height)) <= 2,
+              sourceAudio == 0 || outputAudio > 0 else {
           try? FileManager.default.removeItem(at: outputURL)
-          promise.reject("E_OUTPUT_QUALITY", "The exporter changed the source dimensions or removed audio")
+          promise.reject("E_OUTPUT_QUALITY", "Export validation failed: expected \(expected), got \(actual); playable source audio \(sourceAudio), output audio \(outputAudio)")
           return
         }
         guard outputURL.pathExtension.lowercased() == "mp4",

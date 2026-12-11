@@ -79,7 +79,7 @@ export const useSearchStore = create<SearchState>()(
       
       clearSearchHistory: () => set({ searchHistory: [] }),
       
-      setActiveFilter: (filter: string) => set({ activeFilter: filter }),
+      setActiveFilter: (filter: string) => { searchRequestId++; set({ activeFilter: filter }); },
 
       performSearch: async (query: string, filters?: any) => {
         const requestId = ++searchRequestId;

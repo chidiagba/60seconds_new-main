@@ -12,6 +12,7 @@ declare module 'qrcode' {
 
   const QRCodeGenerator: {
     create(value: string, options?: { errorCorrectionLevel?: ErrorCorrectionLevel }): QRCodeResult;
+    toDataURL(value: string, options?: { width?: number; margin?: number; errorCorrectionLevel?: ErrorCorrectionLevel }): Promise<string>;
   };
 
   export default QRCodeGenerator;

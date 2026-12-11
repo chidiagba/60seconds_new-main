@@ -1,9 +1,10 @@
+import ModerationBadge from '@/components/ModerationBadge';
 import { logger } from '@/lib/logger';
 import AvatarImage from '@/components/AvatarImage';
 import { ProfileTableActions } from '@/features/tables/ProfileTableActions';
 // app/(tabs)/profile.tsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, ActivityIndicator, Alert, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Platform, ActivityIndicator, Alert, Linking } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImageToSupabase } from '@/utils/image-upload';
@@ -487,12 +488,102 @@ export default function ProfileScreen() {
 
   // ── MAIN RENDER ─────────────────────────────────────────────────────────
   return (
-    <ScrollView
+    <FlatList
       style={styles.container}
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 110, 130) }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-    >
+      numColumns={3}
+      initialNumToRender={12}
+      maxToRenderPerBatch={9}
+      windowSize={5}
+      data={(activeTab === 'videos' ? safeUploadedVideos : activeTab === 'saved' ? likedVideos : []) as any[]}
+      keyExtractor={video => String(video.id)}
+      renderItem={({ item: video }) => activeTab === 'videos' ? ((() => {
+                const videoUri =
+                  typeof video.video_url === 'string' && video.video_url.length > 0
+                    ? video.video_url
+                    : typeof video.url === 'string' && video.url.length > 0
+                    ? video.url
+                    : '';
+                return (
+              <TouchableOpacity
+                key={video.id}
+                style={styles.videoThumbnail}
+                disabled={deletingVideoId === video.id}
+                onPress={() => {
+                  if (isCurrentUserProfile) {
+                    handleOwnVideoPress(video);
+                    return;
+                  }
+
+                  router.push({
+                    pathname: '/event/[id]',
+                    params: { id: String(video.id) },
+                  });
+                }}
+              >
+                {videoUri ? (
+                  <VideoFrameThumbnail
+                    videoUri={videoUri}
+                    fallbackUri={
+                      video.thumbnail_url ||
+                      video.thumbnail ||
+                      'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=300&q=80'
+                    }
+                    style={styles.thumbnailImage}
+                  />
+                ) : (
+                  <View style={styles.videoPreviewFallback}>
+                    <Text style={styles.videoPreviewFallbackText}>No preview</Text>
+                  </View>
+                )}
+                {isCurrentUserProfile ? <ModerationBadge status={video.moderation_status} /> : null}
+                {deletingVideoId === video.id ? (
+                  <View style={styles.deletingOverlay}>
+                    <ActivityIndicator size="small" color={Colors.dark.text} />
+                  </View>
+                ) : null}
+                <View style={styles.videoStats}>
+                  <Text style={styles.videoStatsText}>♥ {video.likes_count ?? video.likes ?? 0}</Text>
+                  {formatRelativeUploadTime(video.createdAt || video.created_at) ? (
+                    <Text style={styles.videoMetaText}>
+                      Uploaded {formatRelativeUploadTime(video.createdAt || video.created_at)}
+                    </Text>
+                  ) : null}
+                </View>
+              </TouchableOpacity>
+                );
+              })()) : (<TouchableOpacity
+                key={video.id}
+                style={styles.videoThumbnail}
+                onPress={() =>
+                  router.push({
+                    pathname: '/event/[id]',
+                    params: { id: String(video.id) },
+                  })
+                }
+              >
+                {video.video_url || video.url ? (
+                  <VideoFrameThumbnail
+                    videoUri={video.video_url || video.url || undefined}
+                    fallbackUri={
+                      video.thumbnail_url ||
+                      video.thumbnail ||
+                      'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=300&q=80'
+                    }
+                    style={styles.thumbnailImage}
+                  />
+                ) : (
+                  <View style={styles.videoPreviewFallback}>
+                    <Text style={styles.videoPreviewFallbackText}>No preview</Text>
+                  </View>
+                )}
+                <View style={styles.videoStats}>
+                  <Text style={styles.videoStatsText}>♥ {video.likes_count ?? video.likes ?? 0}</Text>
+                </View>
+              </TouchableOpacity>)}
+      ListHeaderComponent={<>
       <View style={styles.header}>
         {isCurrentUserProfile && (
           <TouchableOpacity style={styles.settingsButton} onPress={handleSettingsPress}>
@@ -734,6 +825,9 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      {activeTab === 'videos' && isCurrentUserProfile && safeUploadedVideos.length > 0 && <Text style={styles.videosHint}>Tap a video to Edit or Delete</Text>}
+      </>}
+      ListEmptyComponent={<>
       {/* VIDEOS TAB */}
       {activeTab === 'videos' && (
         <View style={styles.videosGrid}>
@@ -746,63 +840,7 @@ export default function ProfileScreen() {
               <Text style={[styles.emptyStateSubtext, { marginTop: 12 }]}>Loading videos...</Text>
             </View>
           ) : safeUploadedVideos.length > 0 ? (
-            safeUploadedVideos.map((video) => (
-              (() => {
-                const videoUri =
-                  typeof video.video_url === 'string' && video.video_url.length > 0
-                    ? video.video_url
-                    : typeof video.url === 'string' && video.url.length > 0
-                    ? video.url
-                    : '';
-                return (
-              <TouchableOpacity
-                key={video.id}
-                style={styles.videoThumbnail}
-                disabled={deletingVideoId === video.id}
-                onPress={() => {
-                  if (isCurrentUserProfile) {
-                    handleOwnVideoPress(video);
-                    return;
-                  }
-
-                  router.push({
-                    pathname: '/event/[id]',
-                    params: { id: String(video.id) },
-                  });
-                }}
-              >
-                {videoUri ? (
-                  <VideoFrameThumbnail
-                    videoUri={videoUri}
-                    fallbackUri={
-                      video.thumbnail_url ||
-                      video.thumbnail ||
-                      'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=300&q=80'
-                    }
-                    style={styles.thumbnailImage}
-                  />
-                ) : (
-                  <View style={styles.videoPreviewFallback}>
-                    <Text style={styles.videoPreviewFallbackText}>No preview</Text>
-                  </View>
-                )}
-                {deletingVideoId === video.id ? (
-                  <View style={styles.deletingOverlay}>
-                    <ActivityIndicator size="small" color={Colors.dark.text} />
-                  </View>
-                ) : null}
-                <View style={styles.videoStats}>
-                  <Text style={styles.videoStatsText}>♥ {video.likes_count ?? video.likes ?? 0}</Text>
-                  {formatRelativeUploadTime(video.createdAt || video.created_at) ? (
-                    <Text style={styles.videoMetaText}>
-                      Uploaded {formatRelativeUploadTime(video.createdAt || video.created_at)}
-                    </Text>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-                );
-              })()
-            ))
+            null
           ) : (
             <View style={styles.emptyStateContainer}>
               <Text style={styles.emptyStateText}>No videos yet</Text>
@@ -825,37 +863,7 @@ export default function ProfileScreen() {
               <Text style={[styles.emptyStateSubtext, { marginTop: 12 }]}>Loading liked videos...</Text>
             </View>
           ) : likedVideos.length > 0 ? (
-            likedVideos.map((video) => (
-              <TouchableOpacity
-                key={video.id}
-                style={styles.videoThumbnail}
-                onPress={() =>
-                  router.push({
-                    pathname: '/event/[id]',
-                    params: { id: String(video.id) },
-                  })
-                }
-              >
-                {video.video_url || video.url ? (
-                  <VideoFrameThumbnail
-                    videoUri={video.video_url || video.url || undefined}
-                    fallbackUri={
-                      video.thumbnail_url ||
-                      video.thumbnail ||
-                      'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=300&q=80'
-                    }
-                    style={styles.thumbnailImage}
-                  />
-                ) : (
-                  <View style={styles.videoPreviewFallback}>
-                    <Text style={styles.videoPreviewFallbackText}>No preview</Text>
-                  </View>
-                )}
-                <View style={styles.videoStats}>
-                  <Text style={styles.videoStatsText}>♥ {video.likes_count ?? video.likes ?? 0}</Text>
-                </View>
-              </TouchableOpacity>
-            ))
+            null
           ) : (
             <View style={styles.emptyStateContainer}>
               <Text style={styles.emptyStateText}>No liked videos</Text>
@@ -867,6 +875,8 @@ export default function ProfileScreen() {
         </View>
       )}
 
+      </>}
+      ListFooterComponent={<>
       {/* FOLLOWING TAB */}
       {activeTab === 'following' && (
         <View style={styles.followingContainer}>
@@ -922,7 +932,8 @@ export default function ProfileScreen() {
       )}
 
       {activeTab === 'orders' && isCurrentUserProfile && <OrderPDFList userId={authUser?.id || ''} />}
-    </ScrollView>
+      </>}
+    />
   );
 }
 

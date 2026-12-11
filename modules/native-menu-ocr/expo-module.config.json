@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "android": { "modules": ["app.sixtyseconds.menuocr.NativeMenuOcrModule"] },
+  "apple": { "modules": ["NativeMenuOcrModule"] }
+}

@@ -1,6 +1,8 @@
 import * as FileSystem from "expo-file-system/legacy";
 
-const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+import { Platform } from 'react-native';
+import { Buffer } from 'buffer';
+import { supabase } from '@/lib/supabase';
 
 const stripUriDecoration = (uri: string) => uri.split("?")[0]?.split("#")[0] ?? uri;
 
@@ -40,42 +42,6 @@ const ensureReadableUri = async (uri: string, extension: string) => {
   return targetUri;
 };
 
-const decodeBase64ToArrayBuffer = (value: string): ArrayBuffer => {
-  const clean = value.replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
-  const padding = clean.endsWith("==") ? 2 : clean.endsWith("=") ? 1 : 0;
-  const byteLength = Math.max(0, (clean.length * 3) / 4 - padding);
-  const bytes = new Uint8Array(byteLength);
-
-  let byteIndex = 0;
-
-  for (let index = 0; index < clean.length; index += 4) {
-    const chunkA = BASE64_ALPHABET.indexOf(clean[index] ?? "A");
-    const chunkB = BASE64_ALPHABET.indexOf(clean[index + 1] ?? "A");
-    const chunkC = clean[index + 2] === "=" ? 0 : BASE64_ALPHABET.indexOf(clean[index + 2] ?? "A");
-    const chunkD = clean[index + 3] === "=" ? 0 : BASE64_ALPHABET.indexOf(clean[index + 3] ?? "A");
-
-    if (chunkA < 0 || chunkB < 0 || chunkC < 0 || chunkD < 0) {
-      throw new Error("Invalid base64 media payload.");
-    }
-
-    const combined = (chunkA << 18) | (chunkB << 12) | (chunkC << 6) | chunkD;
-
-    if (byteIndex < byteLength) {
-      bytes[byteIndex++] = (combined >> 16) & 0xff;
-    }
-
-    if (clean[index + 2] !== "=" && byteIndex < byteLength) {
-      bytes[byteIndex++] = (combined >> 8) & 0xff;
-    }
-
-    if (clean[index + 3] !== "=" && byteIndex < byteLength) {
-      bytes[byteIndex++] = combined & 0xff;
-    }
-  }
-
-  return bytes.buffer;
-};
-
 export const readUriAsArrayBuffer = async (
   uri: string,
   options: {
@@ -104,7 +70,7 @@ export const readUriAsArrayBuffer = async (
       });
 
       return {
-        arrayBuffer: decodeBase64ToArrayBuffer(base64),
+        arrayBuffer: Uint8Array.from(Buffer.from(base64, "base64")).buffer,
         extension,
         readableUri,
       };
@@ -116,3 +82,28 @@ export const readUriAsArrayBuffer = async (
     }
   }
 };
+
+/** Native binary PUT streams from disk without a JavaScript copy of the video. */
+export async function uploadVideoFromUri(uri: string, fileName: string, contentType: string) {
+  if (Platform.OS === 'web') {
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error('Unable to read selected video');
+    const { data, error } = await supabase.storage.from('videos').upload(fileName, await response.blob(), { contentType, upsert: false });
+    if (error) throw error;
+    return data;
+  }
+  const extension = getSafeFileExtension(fileName, ['mp4','mov','m4v','webm'], 'mp4');
+  const readableUri = await ensureReadableUri(uri, extension);
+  try {
+    const { data, error } = await supabase.storage.from('videos').createSignedUploadUrl(fileName);
+    if (error) throw error;
+    const result = await FileSystem.uploadAsync(data.signedUrl, readableUri, {
+      httpMethod: 'PUT', uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: { 'Content-Type': contentType, 'cache-control': 'max-age=3600', 'x-upsert': 'false' },
+    });
+    if (result.status < 200 || result.status >= 300) throw new Error(`Video upload failed (${result.status}). Please retry.`);
+    return { path: data.path };
+  } finally {
+    if (readableUri !== uri) await FileSystem.deleteAsync(readableUri, { idempotent: true }).catch(() => {});
+  }
+}

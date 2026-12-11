@@ -1,7 +1,6 @@
 import BookingClosedDialog from '@/features/tables/BookingClosedDialog';
 import BookingDateInput from '@/features/tables/BookingDateInput';
-import { eventBookingBounds, eventTableSlots } from '@/utils/event-booking';
-import { timeLabel } from '@/features/tables/format';
+import { eventBookingBounds, eventTableSlots, eventCalendarDay, eventSlotLabel } from '@/utils/event-booking';
 import NativeShare from '@/lib/native-share';
 import EventTableManager from '@/features/event-tables/EventTableManager';
 import { markedPrice, currencyDigits } from '@/utils/commerce-rules';
@@ -24,11 +23,14 @@ export default function SharedEventPage() {
   const [event, setEvent] = useState<any>(null);
   const [bookingDay, setBookingDay] = useState<Date | undefined>();
   const [bookingSlot, setBookingSlot] = useState<Date | null>(null);
+  const bookingSlotRef = useRef(bookingSlot);
+  bookingSlotRef.current = bookingSlot;
   const [slotReady, setSlotReady] = useState(false);
   const [closedDialog, setClosedDialog] = useState(false);
   const closedShown = useRef<string | null>(null);
   const [clock, setClock] = useState(Date.now());
   const [tables, setTables] = useState<any[]>([]);
+  const [minimumDuration, setMinimumDuration] = useState(120);
   const [seatCounts, setSeatCounts] = useState<Record<string, number>>({});
   const [revision, setRevision] = useState(0);
   const [products, setProducts] = useState<any[]>([]);
@@ -96,8 +98,12 @@ export default function SharedEventPage() {
     setRevision(value => value + 1);
   };
   useEffect(() => {
+    setEvent(null); setProducts([]); setTables([]); setQuantities({}); setSeatCounts({}); setBookingSlot(null); setSlotReady(false);
+  }, [id]);
+  useEffect(() => {
     let active = true;
-    setLoading(true); setError(''); setEvent(null); setProducts([]); setTables([]); setQuantities({}); setSeatCounts({});
+    setLoading(true); setError('');
+    if (currentEventId.current !== id) return;
     (async () => {
       const { data, error: invokeError } = await supabase.functions.invoke('guest-event', { body: { eventId: id } });
       if (!active) return;
@@ -114,7 +120,9 @@ export default function SharedEventPage() {
         // Older events were saved with USD even when all their offers use NGN.
         const offers = data.products || [];
         const currency = resolveEventCurrency(offers, data.event.currency);
-        setEvent({ ...data.event, currency }); setProducts(offers); setTables(data.tables || []);
+        setEvent({ ...data.event, currency }); setProducts(offers);
+        if (!bookingSlotRef.current) setTables(data.tables || []);
+        setMinimumDuration(data.tables?.length ? Math.min(...data.tables.map((table: any) => table.booking_duration_minutes || 120)) : 120);
       }
       setLoading(false);
     })().catch(() => { if (active) { setError('Unable to load event. Please try again.'); setLoading(false); } });
@@ -141,7 +149,7 @@ export default function SharedEventPage() {
   useEffect(() => {
     if (!event) return;
     const { start, end } = eventBookingBounds(event);
-    setBookingDay(new Date(Math.max(Date.now(), start.getTime())));
+    setBookingDay(eventCalendarDay(new Date(Math.max(Date.now(), start.getTime())), event.timezone));
     setBookingSlot(null); setSlotReady(false);
     if (Date.now() >= end.getTime()) closedShown.current = event.id;
     setClosedDialog(!['open','published'].includes(event.status) || Date.now() >= end.getTime());
@@ -150,16 +158,18 @@ export default function SharedEventPage() {
     if (event && clock >= eventBookingBounds(event).end.getTime() && closedShown.current !== event.id) { closedShown.current = event.id; setClosedDialog(true); }
   }, [clock, event?.id]);
   useEffect(() => {
-    setSlotReady(false); setSeatCounts({});
+    setSlotReady(false);
     if (!bookingSlot) return;
     let active = true;
-    supabase.functions.invoke('guest-event', { body: { eventId: id, startsAt: bookingSlot.toISOString() } }).then(({data,error}) => {
+    const refresh = () => { setSlotReady(false); return supabase.functions.invoke('guest-event', { body: { eventId: id, startsAt: bookingSlot.toISOString() } }).then(({data,error}) => {
       if (!active) return;
       if (error || data?.error) { setError('Could not load table availability. Select the time again to retry.'); return; }
       setTables(data.tables || []); setSlotReady(true); setError('');
-    }).catch(() => { if (active) setError('Could not load table availability. Select the time again to retry.'); });
-    return () => { active = false; };
-  }, [id, bookingSlot]);
+    }).catch(() => { if (active) setError('Could not load table availability. Select the time again to retry.'); }); };
+    void refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, [id, bookingSlot, revision]);
   const checkout = async () => {
     if (busyRef.current || pendingAttempt) return;
     if (!event || Date.now() >= eventBookingBounds(event).end.getTime()) { setClosedDialog(true); return; }
@@ -227,18 +237,18 @@ export default function SharedEventPage() {
       <Text style={{color:'#fff',fontSize:22,marginTop:24}}>Book a table</Text>
       <Text style={{color:'#ccc',marginTop:8}}>Whole tables include the guest capacity shown. Individual-seat offers are labelled per seat. Prices include the 4% platform fee. Bookings are confirmed after payment.</Text>
       {bookable && bookingDay && <View style={{marginTop:16}}>
-        <BookingDateInput disabled={busy || pendingAttempt} value={bookingDay} minimumDate={new Date(Math.max(clock, eventBookingBounds(event).start.getTime()))} maximumDate={new Date(eventBookingBounds(event).end.getTime()-1)} onChange={day => { setBookingDay(day); setBookingSlot(null); setSeatCounts({}); }} />
-        <Text style={{color:'#ccc',marginVertical:12}}>Choose a 30-minute table slot. Times are shown in your device’s time zone.</Text>
+        <BookingDateInput disabled={busy || pendingAttempt} value={bookingDay} minimumDate={eventCalendarDay(new Date(Math.max(clock, eventBookingBounds(event).start.getTime())), event.timezone)} maximumDate={eventCalendarDay(new Date(eventBookingBounds(event).end.getTime()-1), event.timezone)} onChange={day => { setBookingDay(day); setBookingSlot(null); setSeatCounts({}); }} />
+        <Text style={{color:'#ccc',marginVertical:12}}>Choose an arrival time. Times are shown in {event.timezone || 'UTC'}. Tables are reserved for two hours unless a different duration is shown. All tables in one checkout share this arrival time.</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-          {eventTableSlots(event,bookingDay,new Date(clock)).map(slot => <TouchableOpacity key={slot.toISOString()} accessibilityRole="button" accessibilityState={{selected:bookingSlot?.getTime()===slot.getTime()}} disabled={busy || pendingAttempt} onPress={() => setBookingSlot(slot)} style={{padding:12,borderRadius:12,backgroundColor:bookingSlot?.getTime()===slot.getTime()?'#ed365b':'#292934'}}><Text style={{color:'#fff'}}>{timeLabel(slot)}</Text></TouchableOpacity>)}
+          {eventTableSlots(event,bookingDay,new Date(clock),minimumDuration).map(slot => <TouchableOpacity key={slot.toISOString()} accessibilityRole="button" accessibilityState={{selected:bookingSlot?.getTime()===slot.getTime()}} disabled={busy || pendingAttempt} onPress={() => setBookingSlot(slot)} style={{padding:12,borderRadius:12,backgroundColor:bookingSlot?.getTime()===slot.getTime()?'#ed365b':'#292934'}}><Text style={{color:'#fff'}}>{eventSlotLabel(slot,event.timezone)}</Text></TouchableOpacity>)}
         </View>
-        {!eventTableSlots(event,bookingDay,new Date(clock)).length && <Text style={{color:'#ffb4bf',marginTop:12}}>No remaining times on this date. Please choose another event date.</Text>}
+        {!eventTableSlots(event,bookingDay,new Date(clock),minimumDuration).length && <Text style={{color:'#ffb4bf',marginTop:12}}>No remaining times on this date. Please choose another event date.</Text>}
         {!!bookingSlot && !slotReady && <Text style={{color:'#ccc',marginTop:12}}>Checking table availability…</Text>}
       </View>}
       {!tables.length && <Text style={{color:'#ccc',marginTop:12}}>The owner has not listed tables for this event yet.</Text>}
       {tables.map(t => <View key={t.id} style={{paddingVertical:20,borderBottomWidth:1,borderBottomColor:'#444'}}>
         <Text style={{color:'#fff',fontSize:18}}>{t.name}</Text>
-        <Text style={{color:'#ccc'}}>{t.seats} guests · {!slotReady ? 'Select an arrival time' : t.whole_table ? (Number(t.available_seats) === Number(t.seats) ? "Available" : "Booked") : `${t.available_seats} seats available`} · {markedPrice(Number(t.seat_price),event.currency).toFixed(currencyDigits(event.currency))} {event.currency}/{t.whole_table ? "table" : "seat"}</Text>
+        <Text style={{color:'#ccc'}}>{t.seats} guests · {t.booking_duration_minutes || 120} minutes · {!slotReady ? 'Select an arrival time' : t.whole_table ? (Number(t.available_seats) === Number(t.seats) ? "Available" : "Booked") : `${t.available_seats} seats available`} · {markedPrice(Number(t.seat_price),event.currency).toFixed(currencyDigits(event.currency))} {event.currency}/{t.whole_table ? "table" : "seat"}</Text>
         <View style={{flexDirection:'row',alignItems:'center',gap:20,marginTop:8}}>
           <TouchableOpacity accessibilityLabel={`Remove seat at ${t.name}`} disabled={busy || pendingAttempt} onPress={() => setSeatCounts(q => ({...q,[t.id]:Math.max(0,(q[t.id]||0)-1)}))}><Text style={{color:'#fff',fontSize:28}}>−</Text></TouchableOpacity>
           <Text style={{color:'#fff'}}>{seatCounts[t.id] || 0}</Text>
