@@ -18,7 +18,10 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import type { NativeStackScreenProps } from '../router';
+import { PALETTE, SHAPES, type TableShape } from '../floor';
+import DateTimeField from '../DateTimeField';
 import {
+  listVenueAreas,
   listVenueTables,
   createVenueTable,
   deleteTableImage,
@@ -30,7 +33,7 @@ import {
   uploadTableImage,
 } from '../api';
 import type { TablesStackParamList } from '../navigation';
-import type { TableImage, VenueTable, VenueTableInput } from '../types';
+import type { TableImage, VenueArea, VenueTable, VenueTableInput } from '../types';
 import { Button, Chip, Loading, Stepper, colors, s } from '../ui';
 
 type Props = NativeStackScreenProps<TablesStackParamList, 'TableEditor'>;
@@ -42,17 +45,23 @@ const DURATIONS = [120, 180, 240, 300, 360];
 type Photo = { kind: 'saved'; image: TableImage } | { kind: 'local'; uri: string; key: string };
 
 export default function TableEditorScreen({ route, navigation }: Props) {
-  const { venueId, tableId } = route.params;
+  const { venueId, tableId, areaId: initialArea, x: initialX, y: initialY } = route.params;
   const { profile } = useAuth();
   const [table, setTable] = React.useState<VenueTable | null>(null);
   const [loading, setLoading] = React.useState(!!tableId);
   const [saving, setSaving] = React.useState(false);
 
-  const [mapX, setMapX] = React.useState(50);
-  const [mapY, setMapY] = React.useState(50);
+  const [mapX, setMapX] = React.useState(() => Number(initialX) || 50);
+  const [mapY, setMapY] = React.useState(() => Number(initialY) || 50);
   const [mapColor, setMapColor] = React.useState('#ff963f');
+  const [mapShape, setMapShape] = React.useState<TableShape>('square');
+  const [areaId, setAreaId] = React.useState<string | null>(initialArea ?? null);
+  const [areas, setAreas] = React.useState<VenueArea[]>([]);
   const [others, setOthers] = React.useState<VenueTable[]>([]);
-  React.useEffect(() => { listVenueTables(venueId).then(setOthers).catch(() => undefined); }, [venueId]);
+  React.useEffect(() => {
+    listVenueTables(venueId).then(setOthers).catch(() => undefined);
+    listVenueAreas(venueId).then(list => { setAreas(list); setAreaId(current => current ?? list[0]?.id ?? null); }).catch(() => undefined);
+  }, [venueId]);
   const [availableFrom, setAvailableFrom] = React.useState('');
   const [availableUntil, setAvailableUntil] = React.useState('');
   const [name, setName] = React.useState('');
@@ -66,6 +75,7 @@ export default function TableEditorScreen({ route, navigation }: Props) {
   const [duration, setDuration] = React.useState(180);
   const [isActive, setIsActive] = React.useState(true);
   const [photos, setPhotos] = React.useState<Photo[]>([]);
+  const [scrollEnabled, setScrollEnabled] = React.useState(true);
 
   React.useLayoutEffect(() => {
     navigation.setOptions({ title: tableId ? 'Edit table' : 'New table' });
@@ -76,7 +86,8 @@ export default function TableEditorScreen({ route, navigation }: Props) {
     getVenueTable(tableId)
       .then((t) => {
         setTable(t);
-        setMapX(t.map_x); setMapY(t.map_y); setMapColor(t.map_color);
+        setMapX(t.map_x); setMapY(t.map_y); setMapColor(t.map_color); setMapShape(t.map_shape ?? 'square');
+        if (t.area_id) setAreaId(t.area_id);
         setName(t.name);
         setAvailableFrom(t.available_from || '');
         setAvailableUntil(t.available_until || '');
@@ -174,13 +185,13 @@ export default function TableEditorScreen({ route, navigation }: Props) {
       return;
     }
     if ([availableFrom, availableUntil].some(v => v.trim() && !Number.isFinite(Date.parse(v))) || (availableFrom && availableUntil && Date.parse(availableUntil) <= Date.parse(availableFrom))) {
-      Alert.alert('Invalid dates', 'Use a date and time such as 2026-12-01T18:00. End must be after start.'); return;
+      Alert.alert('Check the dates', 'The end must be after the start.'); return;
     }
     if (!(Number(deposit || minSpend) > 0) || !Number.isFinite(Number(deposit || minSpend))) { Alert.alert('Booking price required', 'Set a positive deposit or minimum spend for checkout.'); return; }
     const input: VenueTableInput = {
       available_from: availableFrom.trim() ? new Date(availableFrom).toISOString() : null,
       available_until: availableUntil.trim() ? new Date(availableUntil).toISOString() : null,
-      map_x: mapX, map_y: mapY, map_color: mapColor,
+      map_x: mapX, map_y: mapY, map_color: mapColor, map_shape: mapShape, area_id: areaId,
       name: name.trim(),
       location: location.trim() || null,
       description: description.trim() || null,
@@ -244,7 +255,7 @@ export default function TableEditorScreen({ route, navigation }: Props) {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView scrollEnabled={scrollEnabled} contentContainerStyle={[s.pad, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
         <Text style={[s.label, { marginTop: 0 }]}>Photos ({photos.length}/{MAX_PHOTOS})</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {photos.map((p, i) => (
@@ -280,9 +291,22 @@ export default function TableEditorScreen({ route, navigation }: Props) {
         <TextInput style={s.input} value={name} onChangeText={setName} placeholder="VIP 1" placeholderTextColor={colors.muted} maxLength={80} />
 
         <Text style={s.label}>Position on the floor plan</Text>
-        <Text style={s.muted}>Tap the plan to place this table. Other tables show their saved positions.</Text>
-        <FloorPlan tables={[...others.filter(t => t.id !== tableId), { id: 'editing', name: name || 'New', map_x: mapX, map_y: mapY, map_color: mapColor, minimum_spend: parseAmount(minSpend), currency, max_guests: maxGuests }]} selected="editing" onPlace={(x, y) => { setMapX(x); setMapY(y); }} />
-        <View style={s.row}>{['#ff963f', '#28c5f6', '#ee62d2'].map((c, i) => <Chip key={c} label={['Orange', 'Blue', 'Pink'][i]} selected={mapColor === c} onPress={() => setMapColor(c)} />)}</View>
+        {areas.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {areas.map(a => <Chip key={a.id} label={`${a.building} · ${a.name}`} selected={a.id === areaId} onPress={() => setAreaId(a.id)} />)}
+        </ScrollView>}
+        <Text style={s.muted}>Drag the table, or tap the plan where it stands.</Text>
+        <FloorPlan mode="arrange" area={areas.find(a => a.id === areaId) ?? null} draggableIds={['editing']}
+          onDragStateChange={d => setScrollEnabled(!d)}
+          tables={[...others.filter(t => t.id !== tableId && (!areaId || t.area_id === areaId)), { id: 'editing', name: name || 'New', map_x: mapX, map_y: mapY, map_color: mapColor, map_shape: mapShape, minimum_spend: parseAmount(minSpend), currency, max_guests: maxGuests }]}
+          selected="editing" onMoveTable={(_, x, y) => { setMapX(x); setMapY(y); }} onPlace={(x, y) => { setMapX(x); setMapY(y); }} />
+        <Text style={s.label}>Colour</Text>
+        <View style={[s.row, { flexWrap: 'wrap', gap: 10 }]}>
+          {PALETTE.map(c => <Pressable key={c.hex} accessibilityRole="button" accessibilityLabel={c.name} accessibilityState={{ selected: mapColor === c.hex }}
+            onPress={() => setMapColor(c.hex)}
+            style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.hex, borderWidth: mapColor === c.hex ? 3 : 1, borderColor: mapColor === c.hex ? '#fff' : '#ffffff33' }} />)}
+        </View>
+        <Text style={s.label}>Shape</Text>
+        <View style={[s.row, { flexWrap: 'wrap' }]}>{SHAPES.map(x => <Chip key={x.key} label={x.label} selected={mapShape === x.key} onPress={() => setMapShape(x.key)} />)}</View>
         <Text style={s.label}>Location in the venue</Text>
         <TextInput style={s.input} value={location} onChangeText={setLocation} placeholder="Balcony, next to the DJ booth" placeholderTextColor={colors.muted} maxLength={120} />
 
@@ -331,11 +355,9 @@ export default function TableEditorScreen({ route, navigation }: Props) {
         </View>
 
         <Text style={s.label}>Booking dates (optional)</Text>
-        <Text style={s.muted}>Enter local date and time as YYYY-MM-DDTHH:mm. Guests can book only within this window. Payment confirms the reservation automatically.</Text>
-        <Text style={s.label}>Available from</Text>
-        <TextInput accessibilityLabel="Available from" style={s.input} value={availableFrom} onChangeText={setAvailableFrom} placeholder="YYYY-MM-DDTHH:mm" placeholderTextColor={colors.muted} />
-        <Text style={s.label}>Available until</Text>
-        <TextInput accessibilityLabel="Available until" style={s.input} value={availableUntil} onChangeText={setAvailableUntil} placeholder="YYYY-MM-DDTHH:mm" placeholderTextColor={colors.muted} />
+        <Text style={s.muted}>Guests can book only within these dates. To close single nights, use Availability on the floor plan. Payment confirms the reservation automatically.</Text>
+        <DateTimeField label="Available from" value={availableFrom} onChange={setAvailableFrom} />
+        <DateTimeField label="Available until" value={availableUntil} onChange={setAvailableUntil} />
         <Text style={s.muted}>The deposit is charged at checkout, or the minimum spend when no deposit is set. A 4% platform fee is added.</Text>
 
         <View style={[s.row, { justifyContent: 'space-between', marginTop: 16 }]}>

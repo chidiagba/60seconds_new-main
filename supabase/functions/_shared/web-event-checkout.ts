@@ -1,3 +1,4 @@
+import { reservationError } from './reservation-errors.ts';
 import Stripe from 'npm:stripe@23.2.0';
 import { webPaymentRoute, validWebAttempt, webCheckoutItems } from '../../../utils/web-payment-methods.ts';
 import { toMinorUnits } from '../../../utils/commerce-rules.ts';
@@ -14,6 +15,10 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
     if (typeof input.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()) || input.email.length > 254) throw new Error('Enter a valid email address.');
     items = webCheckoutItems(input.items || [], 30);
     tables = webCheckoutItems(input.tables || [], 20);
+    if (tables.length && input.startsAt !== undefined) {
+      if (!Number.isFinite(Date.parse(input.startsAt))) throw new Error('Choose a booking date and arrival time.');
+      tables = tables.map(table => ({ ...table, startsAt: new Date(input.startsAt).toISOString() }));
+    }
     if (!items.length && !tables.length) throw new Error('Select tickets, products or table seats first.');
     if (['BHD','JOD','KWD','OMR','TND','ISK'].includes(String(event.currency).toUpperCase())) throw new Error('Checkout is unavailable for this event currency.');
   } catch (error) { return { status: 400, body: { error: error instanceof Error ? error.message : 'Invalid checkout request', reserved: false } }; }
@@ -26,7 +31,7 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
   });
   if (reserveError || !attempt?.order) {
     const existing = await db.from('web_checkout_attempts').select('order_id').eq('request_key', input.requestKey).maybeSingle();
-    return { status: 409, body: { error: 'Checkout could not be reserved. Check the basket, availability and any existing payment attempt.',
+    return { status: 409, body: { error: reservationError(reserveError),
       ...(!existing.error && !existing.data ? { reserved: false } : {}) } };
   }
   if (attempt.state === 'paid') return { status: 200, body: { completed: true, requestKey: input.requestKey } };
@@ -54,6 +59,8 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
       if (!account.charges_enabled || !account.payouts_enabled) throw new Error('Seller payments are not available yet.');
       destination = owner.stripe_connected_account_id;
     }
+    const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: destination || null }).eq('order_id', order.id);
+    if (settlementError) throw settlementError;
     const session = await stripe.checkout.sessions.create({
       mode: 'payment', allowed_payment_method_types: ['card'], customer_email: order.guest_email,
       client_reference_id: order.id, metadata: { guest_order_id: order.id },

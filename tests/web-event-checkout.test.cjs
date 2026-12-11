@@ -9,7 +9,7 @@ function fixture(){
  const db={rpc:async(name,args)=>{state.rpc.push({name,args});return {data:{order,fresh:state.fresh,url:state.url,state:state.status,expiresAt:checkout.expires_at}};},from(name){const chain={select(){return this;},eq(){return this;},update(patch){state.updates.push({name,patch});if(name==='guest_checkouts')Object.assign(checkout,patch);return this;},maybeSingle:async()=>({data:name==='profiles'?(state.connected?{stripe_connected_account_id:state.connected}:{}):{order_id:order.id,event_id:eventId,checkout_url:state.url}}),single:async()=>({data:checkout}),then(resolve){resolve({error:null});}};return chain;}};
  class Stripe{constructor(){this.accounts={retrieve:async()=>({charges_enabled:true,payouts_enabled:true})};this.checkout={sessions:{create:async(params,options)=>{state.stripe.push({params,options});return {id:'cs_test_checkout',url:'https://checkout.stripe.com/c/pay/example',expires_at:Math.floor(Date.now()/1000)+1860};},retrieve:async()=>state.session}};}}
  const mod=load('supabase/functions/_shared/web-event-checkout.ts',name=>name.startsWith('npm:stripe')?Stripe:name.includes('web-payment-methods')?methods:name.includes('commerce-rules')?{toMinorUnits:amount=>Math.round(amount*100)}:name.includes('guest-paystack')?{initializeGuestPaystack:async(db,order,path,channel)=>{state.paystack.push({order,path,channel});return {provider:'paystack',url:'https://checkout.paystack.com/example'};},reconcileGuestPaystack:async()=>{checkout.state='paid';}}:{fulfillGuestSession:async(session,paid)=>{checkout.state=paid?'paid':'released';return new Response('OK');}}, {Deno:{env:{get:name=>name==='PUBLIC_EVENT_BASE_URL'?'https://events.60secondsapp.io':'test-server-secret'}}});
- const input={email:'buyer@example.com',buyerRegion:'NG',paymentMethod:'paystack_card',requestKey:key,items:[{id:productId,quantity:1,price:1}],tables:[{id:tableId,quantity:1}]};
+ const input={startsAt:'2026-12-10T12:00:00Z',email:'buyer@example.com',buyerRegion:'NG',paymentMethod:'paystack_card',requestKey:key,items:[{id:productId,quantity:1,price:1}],tables:[{id:tableId,quantity:1}]};
  return {...mod,db,state,order,input,checkout,event:{id:eventId,currency:'NGN'}};
 }
 test('Nigeria offers Paystack card/transfer; other countries use Stripe without changing NGN prices',()=>{
@@ -27,6 +27,7 @@ test('selected Paystack channel is enforced for mixed ticket/table purchases',as
   assert.match(x.state.paystack[0].path,new RegExp(`attempt=${key}`));
   assert.equal(x.state.rpc[0].args.requested_items[0].price,undefined);
   assert.equal(x.state.rpc[0].args.payment_method,method);
+  assert.equal(x.state.rpc[0].args.requested_tables[0].startsAt,'2026-12-10T12:00:00.000Z');
  }
 });
 test('non-Nigerian buyer uses hosted Stripe card with server-priced mixed items',async()=>{
@@ -47,7 +48,7 @@ test('connected Stripe sellers preserve destination and platform fee routing',as
  assert.equal(x.state.stripe[0].params.payment_intent_data.application_fee_amount,12000);
 });
 test('invalid methods, region, attempt tokens, and empty baskets never reserve inventory',async()=>{
- for(const patch of [{buyerRegion:'invalid'},{buyerRegion:'OTHER'},{requestKey:'guessable'},{email:'not-email'},{items:[],tables:[]}]){
+ for(const patch of [{startsAt:'invalid'},{buyerRegion:'invalid'},{buyerRegion:'OTHER'},{requestKey:'guessable'},{email:'not-email'},{items:[],tables:[]}]){
   const x=fixture();Object.assign(x.input,patch);const result=await x.createWebEventCheckout(x.db,x.event,x.input);
   assert.equal(result.status,400);assert.equal(result.body.reserved,false);assert.equal(x.state.rpc.length,0);
  }
@@ -70,4 +71,21 @@ test('basket normalization rejects client quantity manipulation and aggregates d
  const rows=methods.webCheckoutItems([{id:productId,quantity:1,price:0},{id:productId,quantity:2}],30);
  assert.equal(rows.length,1);assert.equal(rows[0].quantity,3);assert.equal(rows[0].price,undefined);
  for(const quantity of [-1,0,1.5,NaN,501,'1'])assert.throws(()=>methods.webCheckoutItems([{id:productId,quantity}],30));
+});
+
+test('older clients can still reserve an event-wide table without a slot',async()=>{
+ const x=fixture();delete x.input.startsAt;
+ const result=await x.createWebEventCheckout(x.db,x.event,x.input);
+ assert.equal(result.status,200);
+ assert.equal(x.state.rpc[0].args.requested_tables[0].startsAt,undefined);
+});
+
+test('chosen seats travel with their ticket and must match the quantity',()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const rows=methods.webCheckoutItems([{id,quantity:1,seats:['VIP:A:2']},{id,quantity:1,seats:['VIP:B:1']}],30);
+ assert.equal(JSON.stringify(rows),JSON.stringify([{id,quantity:2,seats:['VIP:A:2','VIP:B:1']}]));
+ assert.equal(JSON.stringify(methods.webCheckoutItems([{id,quantity:3}],30)),JSON.stringify([{id,quantity:3}]),'no seats key for ordinary tickets');
+ assert.throws(()=>methods.webCheckoutItems([{id,quantity:2,seats:['VIP:A:2']}],30),/one seat for each/);
+ assert.throws(()=>methods.webCheckoutItems([{id,quantity:2,seats:['VIP:A:2','VIP:A:2']}],30),/twice/);
+ for(const seats of [['DROP TABLE'],['VIP:a:1'],['VIP:A:0'],'VIP:A:1',[1]])assert.throws(()=>methods.webCheckoutItems([{id,quantity:1,seats}],30),/Invalid seat/);
 });

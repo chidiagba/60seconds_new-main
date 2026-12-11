@@ -1,0 +1,1519 @@
+{
+ "money": [
+  {
+   "net": 80555000.0,
+   "fees": 3222200.0,
+   "gross": 85482800.0,
+   "orders": 8219,
+   "refunds": 1705600.0,
+   "currency": "NGN",
+   "discounts": 0.0,
+   "itemsSold": 16439,
+   "refundCount": 164,
+   "averageOrder": 10400.63,
+   "previousGross": 85488000.0,
+   "previousOrders": 8220
+  }
+ ],
+ "views": {
+  "daily": [
+   {
+    "day": "2026-11-09",
+    "views": 137
+   },
+   {
+    "day": "2026-11-10",
+    "views": 137
+   },
+   {
+    "day": "2026-11-11",
+    "views": 137
+   },
+   {
+    "day": "2026-11-12",
+    "views": 137
+   },
+   {
+    "day": "2026-11-13",
+    "views": 137
+   },
+   {
+    "day": "2026-11-14",
+    "views": 137
+   },
+   {
+    "day": "2026-11-15",
+    "views": 137
+   },
+   {
+    "day": "2026-11-16",
+    "views": 137
+   },
+   {
+    "day": "2026-11-17",
+    "views": 137
+   },
+   {
+    "day": "2026-11-18",
+    "views": 137
+   },
+   {
+    "day": "2026-11-19",
+    "views": 137
+   },
+   {
+    "day": "2026-11-20",
+    "views": 137
+   },
+   {
+    "day": "2026-11-21",
+    "views": 137
+   },
+   {
+    "day": "2026-11-22",
+    "views": 137
+   },
+   {
+    "day": "2026-11-23",
+    "views": 137
+   },
+   {
+    "day": "2026-11-24",
+    "views": 137
+   },
+   {
+    "day": "2026-11-25",
+    "views": 137
+   },
+   {
+    "day": "2026-11-26",
+    "views": 137
+   },
+   {
+    "day": "2026-11-27",
+    "views": 137
+   },
+   {
+    "day": "2026-11-28",
+    "views": 137
+   },
+   {
+    "day": "2026-11-29",
+    "views": 137
+   },
+   {
+    "day": "2026-11-30",
+    "views": 137
+   },
+   {
+    "day": "2026-12-01",
+    "views": 137
+   },
+   {
+    "day": "2026-12-02",
+    "views": 137
+   },
+   {
+    "day": "2026-12-03",
+    "views": 137
+   },
+   {
+    "day": "2026-12-04",
+    "views": 137
+   },
+   {
+    "day": "2026-12-05",
+    "views": 137
+   },
+   {
+    "day": "2026-12-06",
+    "views": 137
+   },
+   {
+    "day": "2026-12-07",
+    "views": 137
+   },
+   {
+    "day": "2026-12-08",
+    "views": 137
+   },
+   {
+    "day": "2026-12-09",
+    "views": 136
+   }
+  ],
+  "total": 4246,
+  "bySource": {
+   "app": 2123,
+   "web": 2123
+  },
+  "bySubject": {
+   "event": 4246,
+   "video": 0,
+   "storefront": 0
+  },
+  "previousTotal": 4110,
+  "uniqueViewers": 4246
+ },
+ "events": [
+  {
+   "id": "e0000000-0000-0000-0000-000000000009",
+   "name": "Night 9",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 13010400.0,
+   "currency": "NGN",
+   "startDate": "2026-11-12T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 21,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000008",
+   "name": "Night 8",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 8673600.0,
+   "currency": "NGN",
+   "startDate": "2026-11-15T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 19,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000007",
+   "name": "Night 7",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 4336800.0,
+   "currency": "NGN",
+   "startDate": "2026-11-18T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 19,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000006",
+   "name": "Night 6",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 13010400.0,
+   "currency": "NGN",
+   "startDate": "2026-11-21T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 22,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000005",
+   "name": "Night 5",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 8673600.0,
+   "currency": "NGN",
+   "startDate": "2026-11-24T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 22,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000004",
+   "name": "Night 4",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 4336800.0,
+   "currency": "NGN",
+   "startDate": "2026-11-27T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 20,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000003",
+   "name": "Night 3",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 13010400.0,
+   "currency": "NGN",
+   "startDate": "2026-11-30T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 21,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000002",
+   "name": "Night 2",
+   "past": true,
+   "views": 417,
+   "orders": 834,
+   "revenue": 8673600.0,
+   "currency": "NGN",
+   "startDate": "2026-12-03T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 23,
+   "ticketsAvailable": 0
+  },
+  {
+   "id": "e0000000-0000-0000-0000-000000000001",
+   "name": "Night 1",
+   "past": true,
+   "views": 416,
+   "orders": 667,
+   "revenue": 3468400.0,
+   "currency": "NGN",
+   "startDate": "2026-12-06T17:36:18.005362+01:00",
+   "ticketsSold": 0,
+   "ticketsScanned": 20,
+   "ticketsAvailable": 0
+  }
+ ],
+ "period": {
+  "end": "2026-12-09T17:39:11.840015+01:00",
+  "start": "2026-11-09T17:39:11.840015+01:00",
+  "timezone": "Africa/Lagos",
+  "previousStart": "2026-10-10T17:39:11.840015+02:00"
+ },
+ "places": {
+  "cities": [
+   {
+    "name": "Accra",
+    "customers": 500
+   },
+   {
+    "name": "Lagos",
+    "customers": 500
+   },
+   {
+    "name": "Abuja",
+    "customers": 480
+   },
+   {
+    "name": "London",
+    "customers": 480
+   }
+  ],
+  "countries": [
+   {
+    "name": "Nigeria",
+    "customers": 980
+   },
+   {
+    "name": "Ghana",
+    "customers": 500
+   },
+   {
+    "name": "UK",
+    "customers": 480
+   }
+  ]
+ },
+ "heatmap": [
+  {
+   "hour": 0,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 1,
+   "orders": 45,
+   "weekday": 1
+  },
+  {
+   "hour": 2,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 3,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 4,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 5,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 6,
+   "orders": 44,
+   "weekday": 1
+  },
+  {
+   "hour": 7,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 8,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 9,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 10,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 11,
+   "orders": 45,
+   "weekday": 1
+  },
+  {
+   "hour": 12,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 13,
+   "orders": 45,
+   "weekday": 1
+  },
+  {
+   "hour": 14,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 15,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 16,
+   "orders": 45,
+   "weekday": 1
+  },
+  {
+   "hour": 17,
+   "orders": 46,
+   "weekday": 1
+  },
+  {
+   "hour": 18,
+   "orders": 57,
+   "weekday": 1
+  },
+  {
+   "hour": 19,
+   "orders": 55,
+   "weekday": 1
+  },
+  {
+   "hour": 20,
+   "orders": 58,
+   "weekday": 1
+  },
+  {
+   "hour": 21,
+   "orders": 55,
+   "weekday": 1
+  },
+  {
+   "hour": 22,
+   "orders": 57,
+   "weekday": 1
+  },
+  {
+   "hour": 23,
+   "orders": 55,
+   "weekday": 1
+  },
+  {
+   "hour": 0,
+   "orders": 56,
+   "weekday": 2
+  },
+  {
+   "hour": 1,
+   "orders": 55,
+   "weekday": 2
+  },
+  {
+   "hour": 2,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 3,
+   "orders": 54,
+   "weekday": 2
+  },
+  {
+   "hour": 4,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 5,
+   "orders": 54,
+   "weekday": 2
+  },
+  {
+   "hour": 6,
+   "orders": 58,
+   "weekday": 2
+  },
+  {
+   "hour": 7,
+   "orders": 54,
+   "weekday": 2
+  },
+  {
+   "hour": 8,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 9,
+   "orders": 55,
+   "weekday": 2
+  },
+  {
+   "hour": 10,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 11,
+   "orders": 56,
+   "weekday": 2
+  },
+  {
+   "hour": 12,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 13,
+   "orders": 55,
+   "weekday": 2
+  },
+  {
+   "hour": 14,
+   "orders": 56,
+   "weekday": 2
+  },
+  {
+   "hour": 15,
+   "orders": 56,
+   "weekday": 2
+  },
+  {
+   "hour": 16,
+   "orders": 58,
+   "weekday": 2
+  },
+  {
+   "hour": 17,
+   "orders": 54,
+   "weekday": 2
+  },
+  {
+   "hour": 18,
+   "orders": 56,
+   "weekday": 2
+  },
+  {
+   "hour": 19,
+   "orders": 55,
+   "weekday": 2
+  },
+  {
+   "hour": 20,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 21,
+   "orders": 56,
+   "weekday": 2
+  },
+  {
+   "hour": 22,
+   "orders": 57,
+   "weekday": 2
+  },
+  {
+   "hour": 23,
+   "orders": 55,
+   "weekday": 2
+  },
+  {
+   "hour": 0,
+   "orders": 57,
+   "weekday": 3
+  },
+  {
+   "hour": 1,
+   "orders": 54,
+   "weekday": 3
+  },
+  {
+   "hour": 2,
+   "orders": 58,
+   "weekday": 3
+  },
+  {
+   "hour": 3,
+   "orders": 55,
+   "weekday": 3
+  },
+  {
+   "hour": 4,
+   "orders": 57,
+   "weekday": 3
+  },
+  {
+   "hour": 5,
+   "orders": 55,
+   "weekday": 3
+  },
+  {
+   "hour": 6,
+   "orders": 57,
+   "weekday": 3
+  },
+  {
+   "hour": 7,
+   "orders": 56,
+   "weekday": 3
+  },
+  {
+   "hour": 8,
+   "orders": 56,
+   "weekday": 3
+  },
+  {
+   "hour": 9,
+   "orders": 55,
+   "weekday": 3
+  },
+  {
+   "hour": 10,
+   "orders": 57,
+   "weekday": 3
+  },
+  {
+   "hour": 11,
+   "orders": 54,
+   "weekday": 3
+  },
+  {
+   "hour": 12,
+   "orders": 58,
+   "weekday": 3
+  },
+  {
+   "hour": 13,
+   "orders": 54,
+   "weekday": 3
+  },
+  {
+   "hour": 14,
+   "orders": 57,
+   "weekday": 3
+  },
+  {
+   "hour": 15,
+   "orders": 53,
+   "weekday": 3
+  },
+  {
+   "hour": 16,
+   "orders": 58,
+   "weekday": 3
+  },
+  {
+   "hour": 17,
+   "orders": 55,
+   "weekday": 3
+  },
+  {
+   "hour": 18,
+   "orders": 46,
+   "weekday": 3
+  },
+  {
+   "hour": 19,
+   "orders": 43,
+   "weekday": 3
+  },
+  {
+   "hour": 20,
+   "orders": 46,
+   "weekday": 3
+  },
+  {
+   "hour": 21,
+   "orders": 43,
+   "weekday": 3
+  },
+  {
+   "hour": 22,
+   "orders": 46,
+   "weekday": 3
+  },
+  {
+   "hour": 23,
+   "orders": 44,
+   "weekday": 3
+  },
+  {
+   "hour": 0,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 1,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 2,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 3,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 4,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 5,
+   "orders": 43,
+   "weekday": 4
+  },
+  {
+   "hour": 6,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 7,
+   "orders": 42,
+   "weekday": 4
+  },
+  {
+   "hour": 8,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 9,
+   "orders": 42,
+   "weekday": 4
+  },
+  {
+   "hour": 10,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 11,
+   "orders": 43,
+   "weekday": 4
+  },
+  {
+   "hour": 12,
+   "orders": 45,
+   "weekday": 4
+  },
+  {
+   "hour": 13,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 14,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 15,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 16,
+   "orders": 45,
+   "weekday": 4
+  },
+  {
+   "hour": 17,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 18,
+   "orders": 46,
+   "weekday": 4
+  },
+  {
+   "hour": 19,
+   "orders": 43,
+   "weekday": 4
+  },
+  {
+   "hour": 20,
+   "orders": 45,
+   "weekday": 4
+  },
+  {
+   "hour": 21,
+   "orders": 43,
+   "weekday": 4
+  },
+  {
+   "hour": 22,
+   "orders": 45,
+   "weekday": 4
+  },
+  {
+   "hour": 23,
+   "orders": 44,
+   "weekday": 4
+  },
+  {
+   "hour": 0,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 1,
+   "orders": 44,
+   "weekday": 5
+  },
+  {
+   "hour": 2,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 3,
+   "orders": 42,
+   "weekday": 5
+  },
+  {
+   "hour": 4,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 5,
+   "orders": 44,
+   "weekday": 5
+  },
+  {
+   "hour": 6,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 7,
+   "orders": 44,
+   "weekday": 5
+  },
+  {
+   "hour": 8,
+   "orders": 45,
+   "weekday": 5
+  },
+  {
+   "hour": 9,
+   "orders": 44,
+   "weekday": 5
+  },
+  {
+   "hour": 10,
+   "orders": 45,
+   "weekday": 5
+  },
+  {
+   "hour": 11,
+   "orders": 44,
+   "weekday": 5
+  },
+  {
+   "hour": 12,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 13,
+   "orders": 43,
+   "weekday": 5
+  },
+  {
+   "hour": 14,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 15,
+   "orders": 43,
+   "weekday": 5
+  },
+  {
+   "hour": 16,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 17,
+   "orders": 42,
+   "weekday": 5
+  },
+  {
+   "hour": 18,
+   "orders": 45,
+   "weekday": 5
+  },
+  {
+   "hour": 19,
+   "orders": 44,
+   "weekday": 5
+  },
+  {
+   "hour": 20,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 21,
+   "orders": 43,
+   "weekday": 5
+  },
+  {
+   "hour": 22,
+   "orders": 46,
+   "weekday": 5
+  },
+  {
+   "hour": 23,
+   "orders": 43,
+   "weekday": 5
+  },
+  {
+   "hour": 0,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 1,
+   "orders": 44,
+   "weekday": 6
+  },
+  {
+   "hour": 2,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 3,
+   "orders": 44,
+   "weekday": 6
+  },
+  {
+   "hour": 4,
+   "orders": 44,
+   "weekday": 6
+  },
+  {
+   "hour": 5,
+   "orders": 44,
+   "weekday": 6
+  },
+  {
+   "hour": 6,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 7,
+   "orders": 44,
+   "weekday": 6
+  },
+  {
+   "hour": 8,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 9,
+   "orders": 43,
+   "weekday": 6
+  },
+  {
+   "hour": 10,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 11,
+   "orders": 42,
+   "weekday": 6
+  },
+  {
+   "hour": 12,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 13,
+   "orders": 43,
+   "weekday": 6
+  },
+  {
+   "hour": 14,
+   "orders": 45,
+   "weekday": 6
+  },
+  {
+   "hour": 15,
+   "orders": 43,
+   "weekday": 6
+  },
+  {
+   "hour": 16,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 17,
+   "orders": 44,
+   "weekday": 6
+  },
+  {
+   "hour": 18,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 19,
+   "orders": 43,
+   "weekday": 6
+  },
+  {
+   "hour": 20,
+   "orders": 46,
+   "weekday": 6
+  },
+  {
+   "hour": 21,
+   "orders": 43,
+   "weekday": 6
+  },
+  {
+   "hour": 22,
+   "orders": 45,
+   "weekday": 6
+  },
+  {
+   "hour": 23,
+   "orders": 43,
+   "weekday": 6
+  },
+  {
+   "hour": 0,
+   "orders": 45,
+   "weekday": 7
+  },
+  {
+   "hour": 1,
+   "orders": 43,
+   "weekday": 7
+  },
+  {
+   "hour": 2,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 3,
+   "orders": 44,
+   "weekday": 7
+  },
+  {
+   "hour": 4,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 5,
+   "orders": 42,
+   "weekday": 7
+  },
+  {
+   "hour": 6,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 7,
+   "orders": 44,
+   "weekday": 7
+  },
+  {
+   "hour": 8,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 9,
+   "orders": 44,
+   "weekday": 7
+  },
+  {
+   "hour": 10,
+   "orders": 45,
+   "weekday": 7
+  },
+  {
+   "hour": 11,
+   "orders": 44,
+   "weekday": 7
+  },
+  {
+   "hour": 12,
+   "orders": 45,
+   "weekday": 7
+  },
+  {
+   "hour": 13,
+   "orders": 44,
+   "weekday": 7
+  },
+  {
+   "hour": 14,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 15,
+   "orders": 43,
+   "weekday": 7
+  },
+  {
+   "hour": 16,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 17,
+   "orders": 44,
+   "weekday": 7
+  },
+  {
+   "hour": 18,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 19,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 20,
+   "orders": 45,
+   "weekday": 7
+  },
+  {
+   "hour": 21,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 22,
+   "orders": 46,
+   "weekday": 7
+  },
+  {
+   "hour": 23,
+   "orders": 45,
+   "weekday": 7
+  }
+ ],
+ "products": [
+  {
+   "name": "Booth",
+   "type": "table",
+   "orders": 1644,
+   "revenue": 17097600.0,
+   "currency": "NGN",
+   "quantity": 3288,
+   "productId": "001f148c-5969-4809-9eb4-ac864a4e17d5"
+  },
+  {
+   "name": "Chapman",
+   "type": "drink",
+   "orders": 1644,
+   "revenue": 17097600.0,
+   "currency": "NGN",
+   "quantity": 3288,
+   "productId": "001036d7-41af-4d77-97d8-49dc2741d813"
+  },
+  {
+   "name": "Mojito",
+   "type": "drink",
+   "orders": 1644,
+   "revenue": 17097600.0,
+   "currency": "NGN",
+   "quantity": 3288,
+   "productId": "0025096e-6330-4fbf-8572-903a3f60d3bd"
+  },
+  {
+   "name": "VIP",
+   "type": "ticket",
+   "orders": 1644,
+   "revenue": 17097600.0,
+   "currency": "NGN",
+   "quantity": 3288,
+   "productId": "0013fc29-47ce-429e-a434-c3c134348461"
+  },
+  {
+   "name": "Early bird",
+   "type": "ticket",
+   "orders": 1479,
+   "revenue": 15386800.0,
+   "currency": "NGN",
+   "quantity": 2959,
+   "productId": "001c9f01-6b17-4216-840e-1efa65e9eb93"
+  }
+ ],
+ "timeline": [
+  {
+   "day": "2026-11-09",
+   "gross": 707200.0,
+   "orders": 68,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-10",
+   "gross": 2860000.0,
+   "orders": 274,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-11",
+   "gross": 2854800.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-12",
+   "gross": 2844400.0,
+   "orders": 274,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-13",
+   "gross": 2776800.0,
+   "orders": 267,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-14",
+   "gross": 2636400.0,
+   "orders": 253,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-15",
+   "gross": 2865200.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-16",
+   "gross": 2854800.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-17",
+   "gross": 2828800.0,
+   "orders": 273,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-18",
+   "gross": 2782000.0,
+   "orders": 267,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-19",
+   "gross": 2636400.0,
+   "orders": 252,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-20",
+   "gross": 2854800.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-21",
+   "gross": 2844400.0,
+   "orders": 274,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-22",
+   "gross": 2839200.0,
+   "orders": 273,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-23",
+   "gross": 2792400.0,
+   "orders": 268,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-24",
+   "gross": 2631200.0,
+   "orders": 253,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-25",
+   "gross": 2860000.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-26",
+   "gross": 2849600.0,
+   "orders": 274,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-27",
+   "gross": 2828800.0,
+   "orders": 273,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-28",
+   "gross": 2776800.0,
+   "orders": 266,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-29",
+   "gross": 2657200.0,
+   "orders": 255,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-11-30",
+   "gross": 2849600.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-01",
+   "gross": 2854800.0,
+   "orders": 274,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-02",
+   "gross": 2834000.0,
+   "orders": 273,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-03",
+   "gross": 2761200.0,
+   "orders": 266,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-04",
+   "gross": 2652000.0,
+   "orders": 254,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-05",
+   "gross": 2854800.0,
+   "orders": 275,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-06",
+   "gross": 2844400.0,
+   "orders": 274,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-07",
+   "gross": 2839200.0,
+   "orders": 273,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-08",
+   "gross": 2792400.0,
+   "orders": 268,
+   "currency": "NGN"
+  },
+  {
+   "day": "2026-12-09",
+   "gross": 1913600.0,
+   "orders": 184,
+   "currency": "NGN"
+  }
+ ],
+ "customers": {
+  "new": 0,
+  "total": 4644,
+  "guests": 2684,
+  "members": 1960,
+  "returning": 4644,
+  "previousTotal": 4646,
+  "repeatInPeriod": 1960
+ },
+ "attendance": {
+  "tickets": {
+   "issued": 3000,
+   "scanned": 2397
+  },
+  "products": {
+   "issued": 0,
+   "collected": 0
+  },
+  "eventTables": {
+   "seats": 0,
+   "bookings": 0,
+   "checkedInSeats": 0
+  },
+  "venueTables": {
+   "noShows": 18,
+   "bookings": 60,
+   "cancelled": 15,
+   "checkedIn": 36,
+   "confirmed": 54,
+   "averageParty": 4.0
+  }
+ },
+ "categories": [
+  {
+   "type": "drink",
+   "revenue": 34195200.0,
+   "currency": "NGN",
+   "quantity": 6576
+  },
+  {
+   "type": "ticket",
+   "revenue": 32484400.0,
+   "currency": "NGN",
+   "quantity": 6247
+  },
+  {
+   "type": "table",
+   "revenue": 17097600.0,
+   "currency": "NGN",
+   "quantity": 3288
+  }
+ ],
+ "generatedAt": "2026-12-09T17:39:11.840015+01:00",
+ "topCustomers": [
+  {
+   "name": "m1119",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m306",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m2934",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m753",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m2931",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m672",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m1482",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m1848",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m675",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  },
+  {
+   "name": "m309",
+   "spent": 62400.0,
+   "member": true,
+   "orders": 4,
+   "currency": "NGN"
+  }
+ ]
+}

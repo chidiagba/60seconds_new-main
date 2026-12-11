@@ -144,12 +144,6 @@ function AppContent() {
     };
   }, [applyPlaybackAudioMode]);
 
-  useEffect(() => {
-    applyPlaybackAudioMode().catch((audioModeError) => {
-      logger.warn('Failed to refresh audio mode on route change:', audioModeError);
-    });
-  }, [segments, applyPlaybackAudioMode]);
-
   // Handle deep links for password reset
   useEffect(() => {
     // Handle initial URL (when app is opened via deep link)
@@ -327,6 +321,7 @@ function AppContent() {
                   }}
                 >
                 <Stack.Screen name="web-event/[id]" options={{ headerShown: false }} />
+                <Stack.Screen name="b/[id]" options={{ headerShown: false, title: 'Order & pay' }} />
                 <Stack.Screen name="guest-order" options={{ headerShown: false }} />
                 <Stack.Screen name="[id]" options={{ headerShown: false }} />
                 <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "" }} />

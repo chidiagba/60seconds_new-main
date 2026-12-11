@@ -30,5 +30,5 @@ function visit(dir) {
     }
   }
 }
-['app','components','hooks','lib','utils','store','backend','supabase/functions'].forEach(visit);
+['app','api','components','hooks','lib','utils','store','backend','supabase/functions'].forEach(visit);
 process.exitCode = failures ? 1 : 0;

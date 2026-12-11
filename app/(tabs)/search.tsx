@@ -146,7 +146,8 @@ export default function SearchScreen() {
       await performSearch(searchQuery, filters);
     };
 
-    run();
+    const timer = setTimeout(run, 300);
+    return () => clearTimeout(timer);
   }, [searchQuery, activeFilter, advancedFilters, clearSearchResults, performSearch, followVersion, avatarVersion]);
 
   const handleSearch = () => {

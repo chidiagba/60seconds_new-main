@@ -500,7 +500,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
   Platform,
   ActivityIndicator,
 } from "react-native";
@@ -853,7 +853,35 @@ export default function ProfileUserScreen() {
   const homeRoute = authProfile?.user_type === "business" ? "/(tabsbusiness)" : "/(tabs)";
 
   return (
-    <ScrollView style={styles.container}>
+    <FlatList
+      style={styles.container}
+      numColumns={3} initialNumToRender={12} maxToRenderPerBatch={9} windowSize={5}
+      data={activeTab === 'videos' ? userVideos : []}
+      keyExtractor={video => String(video.id)}
+      renderItem={({ item: video }) => (              <TouchableOpacity
+                key={video.id}
+                style={styles.videoThumbnail}
+                onPress={() =>
+                  router.push({
+                    pathname: '/event/[id]',
+                    params: { id: String(video.id) },
+                  })
+                }
+              >
+                <VideoFrameThumbnail
+                  videoUri={video.video_url || video.url || undefined}
+                  fallbackUri={
+                    video.thumbnail_url ||
+                    video.thumbnail ||
+                    "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=300&q=80"
+                  }
+                  style={styles.thumbnailImage}
+                />
+                <View style={styles.videoStats}>
+                  <Text style={styles.videoStatsText}>{video.likes_count ?? video.likes ?? 0} likes</Text>
+                </View>
+              </TouchableOpacity>)}
+      ListHeaderComponent={<>
       <View style={styles.header}>
         {isOwnProfile && (
           <TouchableOpacity
@@ -1033,7 +1061,8 @@ export default function ProfileUserScreen() {
         )}
       </View>
 
-      {activeTab === "videos" && (
+</>}
+      ListEmptyComponent={<>      {activeTab === "videos" && (
         <View style={styles.videosGrid}>
           {videosLoading ? (
             <View style={styles.emptyStateContainer}>
@@ -1041,31 +1070,7 @@ export default function ProfileUserScreen() {
               <Text style={styles.emptyStateSubtext}>Loading videos...</Text>
             </View>
           ) : userVideos.length > 0 ? (
-            userVideos.map((video) => (
-              <TouchableOpacity
-                key={video.id}
-                style={styles.videoThumbnail}
-                onPress={() =>
-                  router.push({
-                    pathname: '/event/[id]',
-                    params: { id: String(video.id) },
-                  })
-                }
-              >
-                <VideoFrameThumbnail
-                  videoUri={video.video_url || video.url || undefined}
-                  fallbackUri={
-                    video.thumbnail_url ||
-                    video.thumbnail ||
-                    "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=300&q=80"
-                  }
-                  style={styles.thumbnailImage}
-                />
-                <View style={styles.videoStats}>
-                  <Text style={styles.videoStatsText}>{video.likes_count ?? video.likes ?? 0} likes</Text>
-                </View>
-              </TouchableOpacity>
-            ))
+            null
           ) : (
             <View style={styles.emptyStateContainer}>
               <Text style={styles.emptyStateText}>No videos yet</Text>
@@ -1079,7 +1084,8 @@ export default function ProfileUserScreen() {
         </View>
       )}
 
-      {activeTab === "saved" && (
+</>}
+      ListFooterComponent={<>      {activeTab === "saved" && (
         <View style={styles.emptyStateContainer}>
           <Text style={styles.emptyStateText}>No saved videos</Text>
           <Text style={styles.emptyStateSubtext}>
@@ -1107,7 +1113,8 @@ export default function ProfileUserScreen() {
           </Text>
         </View>
       )}
-    </ScrollView>
+</>}
+    />
   );
 }
 

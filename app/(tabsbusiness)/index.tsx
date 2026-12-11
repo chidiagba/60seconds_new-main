@@ -1,4 +1,5 @@
 import { requestForegroundLocationPermission } from '@/utils/location';
+import { recordContentView } from '@/utils/view-tracking';
 import { logger } from '@/lib/logger';
 
 
@@ -225,6 +226,8 @@ export default function HomeScreen() {
     }
 
     lastVisibleIndexRef.current = nextIndex;
+    // Counts towards the uploader's analytics (anonymous, once per session).
+    recordContentView('video', firstViewable?.item?.id);
     setVisibleVideoIndex(nextIndex);
     setCurrentVideoIndex(nextIndex);
     setManuallyPausedIndex(null);

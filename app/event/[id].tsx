@@ -1,7 +1,10 @@
 import { venueCoordinates } from '@/utils/venue-location';
+import { recordContentView } from '@/utils/view-tracking';
 import AvatarImage from '@/components/AvatarImage';
 import { logger } from '@/lib/logger';
 import EventTableManager from '@/features/event-tables/EventTableManager';
+import EventAnnouncements from '@/components/events/EventAnnouncements';
+import EventSeatingManager from '@/features/seating/EventSeatingManager';
 import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -60,6 +63,8 @@ const { width } = Dimensions.get("window");
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  // This screen shows a video; count the view for the uploader's analytics (anonymous).
+  useEffect(() => { recordContentView('video', id); }, [id]);
   const {
     likeVideo,
     videos,
@@ -696,6 +701,8 @@ export default function EventScreen() {
                 <Text style={{color:'#fff',fontWeight:'bold'}}>Tickets, products & table reservations</Text>
               </TouchableOpacity>
               {isBusinessOwner && <EventTableManager eventId={video.eventId} />}
+              {isBusinessOwner && <EventSeatingManager eventId={video.eventId} />}
+              <EventAnnouncements eventId={video.eventId} isOrganiser={isBusinessOwner} />
             </View>}
             <BusinessVouchersSection businessId={video.userId} />
 

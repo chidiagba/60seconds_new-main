@@ -1,3 +1,5 @@
+import type { FloorFeature, TableShape } from './floor';
+export type { FloorFeature, TableShape } from './floor';
 // Shared types for the table reservation feature.
 // Mirrors supabase/migrations/20260929000000_table_reservations.sql
 
@@ -41,6 +43,22 @@ export interface VenueTable {
   map_x: number;
   map_y: number;
   map_color: string;
+  map_shape: TableShape;
+  area_id: string | null;
+}
+
+/** A floor of a building at the venue, with its landmarks and optional layout picture. */
+export interface VenueArea {
+  id: string;
+  venue_id: string;
+  building: string;
+  name: string;
+  sort_order: number;
+  features: FloorFeature[];
+  background_path: string | null;
+  background_opacity: number;
+  /** Public URL of the layout picture, added client-side */
+  background_url?: string | null;
 }
 
 /** Fields a business can edit on a table. */
@@ -51,6 +69,8 @@ export type VenueTableInput = Pick<
   | 'map_x'
   | 'map_y'
   | 'map_color'
+  | 'map_shape'
+  | 'area_id'
   | 'name'
   | 'location'
   | 'description'
@@ -92,6 +112,8 @@ export interface BusyRange {
   table_id: string;
   starts_at: string;
   ends_at: string;
+  /** 'blocked' = the venue closed the table; only bookings starting inside it are refused. */
+  kind?: 'booking' | 'blocked';
 }
 
 /** Start times offered to guests. Adjust to your venues' opening hours. */

@@ -1,0 +1,110 @@
+Release 122.0.0 (122) — 9 December 2026
+
+Integrated the supplied business-qr-storefront-with-menu-import.zip as patches,
+merging the existing test runner and Supabase configuration instead of replacing
+local changes. Preserved all pre-existing working-tree edits.
+
+Implemented:
+- Legacy event-wide bookings exclude finished time-slot bookings from capacity.
+  Added a later migration rather than changing an already-deployed function.
+- The selected booking slot owns table availability during general event refresh.
+- send-otp retains 45 seconds; menu-scan has 135 seconds for server-side reading.
+- Business QR and permanent menu screens; public /b/:id storefront; guest menu and
+  venue-table checkout; printed-menu photo review with editable draft items.
+- Stripe storefront destinations are persisted before provider checkout creation,
+  preventing additional wallet credit for connected-seller destination charges.
+- Menu uploads are cleaned up after client errors as well as server processing;
+  private read/delete permissions are restricted to each user's own directory.
+- Expo, Android and iOS version name 122.0.0 and build/version code 122.
+
+Verification:
+- 296 JavaScript tests passed.
+- TypeScript and lint passed.
+- All migrations rebuilt in isolated PostgreSQL 17; database assertions passed.
+- Booking, settlement and nearby-feed SQL regressions passed.
+- Production preflight: zero duplicate normalized voucher-code groups, exactly
+  three expected social notification triggers; older migration history reconciled.
+- Supabase migration dry run contained only the three 20261209 migrations.
+- Web production export passed (build/release122-web).
+
+Manual moderation is retained at the user's request. The linked Supabase project
+has no ANTHROPIC_API_KEY; menu photo reading returns a setup message until added.
+Manual menu editing works independently of that key.
+
+Still requires external acceptance:
+- Physical-phone slow-network, upload, thumbnail, recording and booking testing.
+- Real Stripe/Paystack charges and confirmation of single seller settlement.
+
+User selected existing TestFlight crash reports for this release. A separate
+Sentry integration and dedicated freeze telemetry are deferred by that choice.
+
+Build/deployment results will be appended after completion.
+
+Backend results:
+- Applied 20261209100000_legacy_booking_expired_slots.sql.
+- Applied 20261209110000_business_qr_storefront.sql and
+  20261209120000_menu_photo_import.sql after adjusting optional profile fields
+  for the actual production schema. The first storefront attempt rolled back;
+  its retry succeeded. All adjusted migrations also passed a fresh local rebuild.
+- Deployed business-storefront and menu-scan with their configured authentication.
+- Live, non-purchasing checks passed: unknown business RPC returns null (200),
+  invalid checkout returns 400/reserved:false, menu-scan without login returns 401.
+- No real charge, moderation release/backfill or historical wallet mutation run.
+- Added/applied 20261209130000_storefront_event_window.sql after a SQL regression:
+  running events without end dates remain visible for the existing six-hour
+  booking fallback; events past that window are excluded.
+
+Website results:
+- Published build/release122-web to the existing Bluehost document root for
+  https://events.60secondsapp.io through the user's authenticated cPanel session.
+- Prior index and .htaccess are saved under build/releases/122/hosting-backup.
+  Exported rewrite rules match the prior rules byte-for-byte.
+- 49 required public assets matched their local SHA-256 hashes over HTTPS.
+- New index activated only after asset verification. Home, /b/:id, and existing
+  /web-event/:id routes return the exact released index hash.
+- Temporary ZIP and unused development payment page removed from live hosting.
+- Evidence: build/releases/122/web-live-asset-verification.json and
+  build/releases/122/web-live-entrypoints.json.
+
+AI request compatibility:
+- Menu import and video moderation use strict schemas with automatic tool choice,
+  matching the default Sonnet model's API requirements. Updated request tests
+  passed (13 tests); API-key absence still retains manual moderation.
+- Source: https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide
+  and https://platform.claude.com/docs/en/build-with-claude/structured-outputs.
+- No real Anthropic request was made without the required key.
+
+iOS archive:
+- xcodebuild Release arm64 archive succeeded.
+- Bundle app.sixtyseconds.nightlife, marketing version 122.0.0, build 122 verified
+  in the archived application Info.plist.
+- iOS Hermes JavaScript bundle succeeded (3,740 modules).
+- Archive: build/60Seconds-122.xcarchive.
+
+iOS distribution export:
+- App Store IPA export succeeded. Archive and exported IPA deep/strict code
+  signatures both passed verification.
+- Verified bundle id, version 122.0.0, build 122, and QR/menu screen strings
+  in the final Hermes bundle.
+- IPA: build/releases/122/60seconds-122.0.0-122-app-store.ipa (47,165,858 bytes).
+- SHA-256: 528646de599b15cadb1ee47288b666cf8f93ccb9aabd6d1f2ce99fb0cf086d09.
+- Metadata: build/releases/122/ipa-verification.json.
+
+Apple upload:
+- Upload accepted: Xcode reported "Uploaded 60Seconds" and "EXPORT SUCCEEDED".
+- App Store Connect app: 6756535386 (60Seconds - Catch the Moments).
+- Distribution profile verified: FPD42ZSUD7, correct application identifier,
+  get-task-allow=false, no ad-hoc device list or enterprise entitlement.
+- Upload log: build/releases/122/upload.log.
+- Apple reported existing vendor-framework symbol warnings for ffmpegkit.framework, hermes.framework, libavcodec.framework, libavdevice.framework, libavfilter.framework, libavformat.framework, libavutil.framework, libswresample.framework, libswscale.framework.
+  Missing vendor dSYMs can limit stack symbolication in those frameworks.
+  The app's archive and IPA signatures passed; upload succeeded with these warnings.
+
+Final browser confirmation:
+- Existing signed-in Chrome TestFlight page shows Version 122.0.0, Build 122,
+  status Processing. Apple-side processing remains asynchronous.
+- Evidence: build/releases/122/app-store-connect-verification.json.
+- Requested implementation, web/backend deployment, IPA creation and upload are
+  complete. Physical-device and real-provider acceptance tests remain external
+  acceptance work; manual moderation and TestFlight-only telemetry are the user's
+  selected release configuration.

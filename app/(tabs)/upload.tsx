@@ -1,3 +1,4 @@
+import { startVideoModerationAfterUpload } from '@/utils/video-moderation';
 import {normalizeDurationMs,formatDurationLabel,isVideoTooShort,isVideoTooLong,getVideoPickerMediaTypes} from '@/utils/upload-media';
 import {uploadStyles as styles} from '@/components/upload/styles';
 import { resolveCurrentVenueSelection, venueCoordinates } from '@/utils/venue-location';
@@ -34,7 +35,7 @@ import { videoService, storageService, productService, eventService } from "@/li
 import { supabase } from "@/lib/supabase";
 import UserSearchModal from "@/components/UserSearchModal";
 import { getCurrentLocation } from "@/utils/location";
-import { readUriAsArrayBuffer } from "@/utils/media-upload";
+import { readUriAsArrayBuffer, getSafeFileExtension, uploadVideoFromUri } from "@/utils/media-upload";
 import { startVideoWatermarkAfterUpload } from "@/utils/video-watermark-processing";
 import { videoEditService, type FrameStyle, type EffectStyle } from "@/utils/video-editing";
 import { assessUploadNetwork, getUploadNetworkTaskMessage, type UploadNetworkHint } from "@/utils/upload-network";
@@ -1374,10 +1375,7 @@ export default function UploadScreen() {
                   : "Uploading your video...",
               });
 
-              const { arrayBuffer, extension: fileExt } = await readUriAsArrayBuffer(uploadSourceUri, {
-                allowedExtensions: VIDEO_FILE_EXTENSIONS,
-                fallbackExtension: "mp4",
-              });
+              const fileExt = getSafeFileExtension(uploadSourceUri, VIDEO_FILE_EXTENSIONS, 'mp4');
               const videoMimeMap: Record<string, string> = {
                 mp4: "video/mp4",
                 mov: "video/quicktime",
@@ -1387,7 +1385,7 @@ export default function UploadScreen() {
               const fileName = `${uploadSnapshot.currentUserId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
 
               const contentType = videoMimeMap[fileExt] || "video/mp4";
-              const uploadResult = await storageService.uploadVideo(arrayBuffer, fileName, contentType);
+              const uploadResult = await uploadVideoFromUri(uploadSourceUri, fileName, contentType);
               const videoUrl = await storageService.getVideoUrl(uploadResult.path);
 
               const effectiveThumbnailUri =
@@ -1439,6 +1437,8 @@ export default function UploadScreen() {
                 localSourceUri: uploadSourceUri,
                 username: uploadSnapshot.profile.username,
               });
+
+              startVideoModerationAfterUpload({ videoId: newVideo.id, localUri: uploadSourceUri, durationMs: uploadSnapshot.durationMs });
 
               const eventData = {
                 user_id: uploadSnapshot.currentUserId,

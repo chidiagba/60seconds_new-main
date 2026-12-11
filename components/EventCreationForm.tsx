@@ -105,6 +105,7 @@ export function EventCreationForm({
           event_name: eventName.trim(),
           description: eventDescription.trim() || undefined,
           start_date: startDate,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           end_date: endDate || undefined,
           location_name: locationName.trim() || undefined,
           location_city: locationCity.trim() || undefined,

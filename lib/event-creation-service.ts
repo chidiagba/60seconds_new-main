@@ -13,6 +13,7 @@ export interface EventCreationData {
     event_name: string;
     description?: string;
     start_date: string;
+    timezone?: string;
     end_date?: string;
     location_name?: string;
     location_city?: string;
@@ -149,6 +150,7 @@ export class EventCreationService {
         event_name: eventData.event_name,
         description: eventData.description,
         start_date: eventData.start_date,
+        timezone: eventData.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         end_date: eventData.end_date,
         location_name: eventData.location_name,
         location_city: eventData.location_city,

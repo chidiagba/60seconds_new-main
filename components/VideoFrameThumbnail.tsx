@@ -15,9 +15,10 @@ export default function VideoFrameThumbnail({ videoUri, fallbackUri, style }: Vi
 
   useEffect(() => {
     let cancelled = false;
+    setFrameUri(null);
 
     const generateFrame = async () => {
-      if (!videoUri) {
+      if (!videoUri || !/^(file|content):\/\//.test(videoUri)) {
         setFrameUri(null);
         return;
       }
@@ -34,6 +35,7 @@ export default function VideoFrameThumbnail({ videoUri, fallbackUri, style }: Vi
           quality: 0.6,
         });
 
+        if (frameCache.size >= 100) frameCache.delete(frameCache.keys().next().value!);
         frameCache.set(videoUri, uri);
         if (!cancelled) {
           setFrameUri(uri);

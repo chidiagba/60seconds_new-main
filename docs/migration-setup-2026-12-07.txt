@@ -1,0 +1,135 @@
+60seconds — production migration and moderation setup
+7 December 2026
+
+CURRENT STATUS
+Production Supabase migration/setup is complete. GitHub publication is blocked
+by credentials; no remote branch or PR was created. The requested destination
+is chidiagba/60seconds_new-main. Existing local edits remain intact.
+
+PRODUCTION CHANGES COMPLETED
+1. Reconciled five historical migration records:
+   20260908120000, 20261004110000, 20261004120000,
+   20261004135000, 20261004140000.
+   Compared live functions, policies, constraints, indexes, triggers and newer
+   migration records first. Newer November voucher/withdrawal protections were
+   retained. Receipt/voucher normalization candidate counts were both zero.
+   Restored missing social enqueue triggers and the normalized voucher index.
+   Did not replay the older financial functions or recalculate customer wallets.
+2. Applied 20261205090000_video_content_moderation.
+3. Applied 20261208100000_event_booking_review_fixes.
+4. Applied 20261208110000_nearby_video_feed.
+5. Applied 20261208120000_guest_direct_settlement.
+6. Applied 20261208130000_venue_reservation_checkin.
+7. Applied 20261208140000_reconcile_social_push.
+8. Deployed moderate-video with its shared policy, authentication and service
+   helpers; deployed guest-event with the updated checkout/error helpers.
+9. Generated/configured MODERATION_WORKER_SECRET, a private moderation-frames
+   bucket, admin review view, and worker URL/secret entries in Supabase Vault.
+10. Scheduled moderate-videos-sweep every two minutes. Verified PostgreSQL cron
+    success and its actual HTTP response: 200, {"checked":0}, no timeout/error.
+11. Verified migration list matches the repository. supabase db push --dry-run
+    reports "Remote database is up to date."
+
+The first release transaction safely rolled back on a schema difference: live
+video coordinates use text rather than PostgreSQL point. Updated the nearby
+helper to parse both WKT text and point text, rehearsed both types locally, then
+successfully applied the complete transaction. No partial release remained.
+
+MODERATION MODE — MANUAL REVIEW
+The user explicitly requested continuing without an Anthropic API key.
+- New uploads start pending and are private to their uploader.
+- The app or two-minute sweep flags them for manual admin review.
+- No model is called and no automatic approval occurs without the key.
+- Admins use flagged_videos_review / flagged_videos in Supabase Table Editor.
+  Set status to released to publish, or removed to hide. SQL Editor shortcuts:
+    select public.release_flagged_video('<video-id>', '<review note>');
+    select public.remove_flagged_video('<video-id>', '<review note>');
+- All 1,084 existing videos remain legacy and visible. They were not mass-flagged.
+- Automated legacy backfill is deferred; the worker refuses includeLegacy while
+  the key is absent. To enable automated checking later, add ANTHROPIC_API_KEY
+  as a Supabase secret, then test a limited backfill before checking everything.
+- Authenticated edits through definer-rights functions require rechecking.
+  Outdated worker claim results cannot approve newly edited content.
+- Public event/Deals responses filter unapproved linked videos and reused covers.
+
+The existing limitations still apply: no audio moderation, client-supplied frames
+can be misleading, and old direct links to files in public video storage remain
+accessible. This release does not change that storage architecture.
+
+PAYMENT SAFETY CHECK
+Production had zero paid or reserved Stripe guest checkouts before the change,
+so there were no legacy Stripe guest destinations/balances to reconcile.
+The release transaction explicitly checked this precondition. Destination charges
+now avoid wallet credit in both the settlement RPC and order-ledger trigger;
+platform-collected charges retain exactly-once wallet credit.
+No real payment, payout or historical customer balance was changed here.
+
+GITHUB PUBLICATION
+Requested destination: chidiagba/60seconds_new-main.
+- Connected GitHub create-branch request returned HTTP 403:
+  "Resource not accessible by integration".
+- The destination repository reports pull access and no push access to the
+  connected identity. The writable-looking fork also rejected integration writes.
+- Existing gh CLI login token is invalid.
+- HTTPS Git dry-run push to chidiagba failed authentication.
+- Existing SSH authentication failed with "Permission denied (publickey)".
+No permission was bypassed and no repository settings were changed.
+A local review branch and patch provide the handoff; reconnect write access to
+this specific destination before publishing. Do not represent the branch as
+already on GitHub.
+
+CLIENT RELEASE STATUS
+New upload moderation submission/badges and the prior booking/performance fixes
+are integrated locally. The deployed database/worker also handle older app
+uploads through the scheduled manual-review fallback. A new native app build
+and updated web client have not been distributed in this session. Physical-device
+acceptance and real Stripe/Paystack payment acceptance remain release work.
+The QR storefront and menu-import packages are still absent and remain deferred.
+
+VALIDATION
+- 282 workspace unit/regression tests passed.
+- The isolated review snapshot passed 262 tests, TypeScript and lint after
+  generating the standard Expo environment type file. Its 20-test difference
+  comes from pre-existing, untracked attachment tests excluded from this scope.
+- TypeScript and lint passed; git diff --check passed.
+- Moderation SQL tests passed, including visibility, self-approval denial,
+  admin decisions, queue claims, definer-rights edits and stale-claim rejection.
+- No-key worker test confirms manual flagging and no Claude request.
+- Legacy-backfill guard rejects requests without the API key.
+- Location migration rehearsed with both text and PostgreSQL point columns.
+- Live unauthorized worker request: 401.
+- Live authorized worker request: 200, empty queue.
+- Live legacy request without key: 409.
+- Live public Deals discovery: 200.
+- Live private-bucket flag and service-only queue/slot RPC permissions verified.
+- Live cron schedule, Vault entries and HTTP delivery verified.
+- All six new and five reconciled history records verified.
+
+REVIEW / REPRODUCTION
+scripts/prepare-review-release.py generates the production transaction from the
+repository migration sources with baseline guards; it does not deploy by itself.
+It refuses replay once the release records exist. The generated deployment SQL
+contains no API keys or worker secret. Vault scheduling used separate private
+SQL and a gitignored .env.moderation-workers.local file; neither is in the patch.
+See docs/video-moderation-setup.md for admin/automation instructions.
+
+Local verification logs (not committed):
+/tmp/60s-setup-tests.log
+/tmp/60s-setup-typecheck.log
+/tmp/60s-setup-lint.log
+/tmp/60s-final-database.log
+/tmp/60s-moderation-security.log
+/tmp/60s-text-location-rehearsal.log
+/tmp/60s-live-smoke.json
+/tmp/60s-post-deploy.json
+/tmp/60s-setup-migrations-after.log
+/tmp/60s-db-push-dry-run.log
+/tmp/60s-cron-http-verification.json
+
+LOCAL GIT HANDOFF
+Review branch: fix/review-moderation-setup-2026-12-07 (local only).
+Patch: build/migration-moderation-2026-12-07/release.patch.
+The patch includes the earlier event-slot commit plus the reviewed fixes and
+moderation setup, based on chidiagba/main commit c34b067. Unrelated existing
+working-tree edits and secrets are excluded. The original main branch, working
+tree and normal Git index are preserved.

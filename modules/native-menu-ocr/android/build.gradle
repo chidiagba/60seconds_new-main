@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.sixtyseconds.menuocr'
+version = '1.0.0'
+
+android {
+  namespace 'app.sixtyseconds.menuocr'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Bundle the model so the first scan also works offline.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

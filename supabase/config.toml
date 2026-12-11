@@ -498,6 +498,10 @@ entrypoint = "./functions/repair-single-external-settlement/index.ts"
 [functions.guest-event]
 verify_jwt = false
 
+[functions.business-storefront]
+# Guests buy without an account; the function validates every request itself.
+verify_jwt = false
+
 [functions.guest-checkout-webhook]
 verify_jwt = false
 
@@ -527,3 +531,24 @@ verify_jwt = false
 
 [functions.guest-order-lookup]
 verify_jwt = false
+
+[functions.moderate-video]
+verify_jwt = false
+
+
+[functions.menu-scan]
+verify_jwt = true
+[functions.email-analytics-report]
+verify_jwt = false
+import_map = "./functions/email-analytics-report/deno.json"
+
+[functions.moderation-file-cleanup]
+verify_jwt = false
+
+[functions.floor-plan-import]
+enabled = true
+verify_jwt = true
+
+[functions.seating-map-import]
+enabled = true
+verify_jwt = true

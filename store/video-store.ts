@@ -16,7 +16,9 @@ import { supabase } from '@/lib/supabase';
 const VIDEO_FEED_CACHE_KEY = 'video-feed-cache-v2';
 const VIDEO_FEED_CACHE_LIMIT = 3;
 const FEED_PAGE_SIZE = 20;
-const LOCATION_FILTER_BATCH_SIZE = 100;
+let activeLocation: { latitude: number; longitude: number; radiusKm: number } | null = null;
+let nearbyLoadedAt = 0;
+let nearbyInFlight: Promise<void> | null = null;
 let fetchVideosInFlight: Promise<void> | null = null;
 let fetchMoreVideosInFlight: Promise<void> | null = null;
 
@@ -95,29 +97,6 @@ const readVideoFeedCache = async (): Promise<Video[]> => {
     return [];
   }
 };
-
-const fetchAllVideoRows = async (batchSize = LOCATION_FILTER_BATCH_SIZE) => {
-  const allVideos: any[] = [];
-  let offset = 0;
-
-  while (true) {
-    const batch = await videoService.getVideos(batchSize, offset);
-    if (batch.length === 0) {
-      break;
-    }
-
-    allVideos.push(...batch);
-
-    if (batch.length < batchSize) {
-      break;
-    }
-
-    offset += batchSize;
-  }
-
-  return allVideos;
-};
-
 
 interface VideoState {
   feedMode: 'random' | 'recent';
@@ -217,6 +196,8 @@ export const useVideoStore = create<VideoState>((set, get) => ({
   },
   
   fetchVideos: async () => {
+    activeLocation = null;
+    nearbyLoadedAt = 0;
     if (fetchVideosInFlight) {
       return fetchVideosInFlight;
     }
@@ -338,7 +319,11 @@ export const useVideoStore = create<VideoState>((set, get) => ({
     set({ isFetchingMore: true });
     fetchMoreVideosInFlight = (async () => {
       try {
-      const videosData = await videoService.getVideos(FEED_PAGE_SIZE, _feedOffset, get().feedSeed || undefined);
+      const location = activeLocation;
+      const videosData = location
+        ? await videoService.getNearbyVideos(location.latitude, location.longitude, location.radiusKm, FEED_PAGE_SIZE, _feedOffset)
+        : await videoService.getVideos(FEED_PAGE_SIZE, _feedOffset, get().feedSeed || undefined);
+      if (location !== activeLocation) return;
       logger.debug('📹 VideoStore: Fetched', videosData.length, 'more videos');
 
       if (videosData.length === 0) {
@@ -424,6 +409,7 @@ export const useVideoStore = create<VideoState>((set, get) => ({
         logger.warn('📹 VideoStore: Unable to fetch more videos:', error);
         set({ isFetchingMore: false });
       } finally {
+        set({ isFetchingMore: false });
         fetchMoreVideosInFlight = null;
       }
     })();
@@ -1088,17 +1074,24 @@ export const useVideoStore = create<VideoState>((set, get) => ({
   },
 
   filterVideosByLocation: async (latitude: number, longitude: number, radiusKm: number) => {
+    if (nearbyInFlight) { await nearbyInFlight; return get().filterVideosByLocation(latitude, longitude, radiusKm); }
+    if (activeLocation && Math.abs(activeLocation.latitude-latitude)<0.001 && Math.abs(activeLocation.longitude-longitude)<0.001 && activeLocation.radiusKm===radiusKm && Date.now()-nearbyLoadedAt<60000) return;
+    const location = { latitude, longitude, radiusKm };
+    activeLocation = location;
+    nearbyInFlight = (async () => {
     set({ isLoading: true, error: null });
     try {
       // Fetch the full feed in batches so location mode can still reach older videos.
-      const supabaseVideos = await fetchAllVideoRows();
+      const supabaseVideos = await videoService.getNearbyVideos(latitude, longitude, radiusKm, FEED_PAGE_SIZE, 0);
+      if (activeLocation !== location) return;
+      nearbyLoadedAt = Date.now();
       
       // Transform and filter videos by location
       const transformedAndFilteredVideos: Video[] = [];
       
       for (const video of supabaseVideos) {
         // Skip videos without location data
-        if (!video.location_latitude || !video.location_longitude) {
+        if (video.location_latitude == null || video.location_longitude == null) {
           continue;
         }
         
@@ -1194,7 +1187,7 @@ export const useVideoStore = create<VideoState>((set, get) => ({
         });
       } else {
         await persistVideoFeedCache(visibleVideos);
-        set({ videos: visibleVideos, isLoading: false, _feedOffset: visibleVideos.length, hasMoreVideos: false });
+        set({ videos: visibleVideos, isLoading: false, _feedOffset: supabaseVideos.length, hasMoreVideos: supabaseVideos.length >= FEED_PAGE_SIZE });
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
@@ -1202,8 +1195,9 @@ export const useVideoStore = create<VideoState>((set, get) => ({
       set({ error: `Failed to filter videos by location: ${errorMessage}`, isLoading: false });
       
       // Fallback to all videos if location filtering fails
-      await get().fetchVideos();
-    }
+    } finally { nearbyInFlight = null; }
+    })();
+    return nearbyInFlight;
   },
   
   addTaggedUser: (videoId: string, user: User, timestamp?: number, position?: { x: number, y: number }) => {

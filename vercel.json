@@ -3,7 +3,29 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!.*\\.).*)",
+      "source": "/video/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "^(?:.*(?:facebookexternalhit|Facebot|Twitterbot|Slackbot|TelegramBot|LinkedInBot|Discordbot|Pinterest|SkypeUriPreview|Applebot|Googlebot|bingbot|Embedly|redditbot).*|(?:[Ii]nstagram|WhatsApp)(?:[ /].*)?)$"
+        }
+      ],
+      "destination": "/api/share-preview?kind=video&id=:id"
+    },
+    {
+      "source": "/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "^(?:.*(?:facebookexternalhit|Facebot|Twitterbot|Slackbot|TelegramBot|LinkedInBot|Discordbot|Pinterest|SkypeUriPreview|Applebot|Googlebot|bingbot|Embedly|redditbot).*|(?:[Ii]nstagram|WhatsApp)(?:[ /].*)?)$"
+        }
+      ],
+      "destination": "/api/share-preview?kind=event&id=:id"
+    },
+    {
+      "source": "/((?!api/|.*\\.).*)",
       "destination": "/index.html"
     }
   ],

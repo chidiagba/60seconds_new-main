@@ -1,4 +1,4 @@
-import { shareWebpage } from '@/lib/share-webpage';
+import { shareWebpage, canShareWebpageToInstagramStory, shareWebpageToInstagramStory } from '@/lib/share-webpage';
 import { videoWatermarkService } from '@/utils/video-watermark';
 import * as MediaLibrary from 'expo-media-library';
 import { logger } from '@/lib/logger';
@@ -504,6 +504,20 @@ export default function ShareModal({ visible, onClose, video }: ShareModalProps)
     }
   };
 
+  const handlePageToStory = async () => {
+    if (isPreparingVideo || activeShareSession) { notifySharePreparing(); return; }
+    try {
+      const shared = await shareWebpageToInstagramStory({ title: video.eventName, url: videoShareLink }, video.thumbnail, { ShareOpen, FileSystem });
+      if (shared) {
+        Alert.alert('Link copied', 'In Instagram, add a Link sticker and paste the page link into your Story.');
+        shareVideo(video.id, 'webpage');
+        onClose();
+      }
+    } catch (error) {
+      if (!isLikelyShareCancelled(error)) Alert.alert('Instagram unavailable', 'The page link was copied. Please open Instagram to add it to a Story.');
+    }
+  };
+
   return (
     <Modal
       visible={visible}
@@ -552,6 +566,7 @@ export default function ShareModal({ visible, onClose, video }: ShareModalProps)
 
             <View style={styles.shareRow}>
               {Platform.OS !== 'web' && <ShareOption icon={<Download size={28} color={Colors.dark.primary} />} label="Save video" onPress={handleSaveVideo} />}
+              {canShareWebpageToInstagramStory() && <ShareOption icon={<Instagram size={28} color="#E1306C" />} label="Page to Story" onPress={handlePageToStory} />}
               <ShareOption icon={<Link size={28} color={Colors.dark.secondary} />} label="Share Page" onPress={handleShareAsWebpage} />
             </View>
 
