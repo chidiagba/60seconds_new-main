@@ -3,8 +3,10 @@
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import type { ImportedFloorPlan } from './floorImport';
 import type {
   BusyRange,
+  VenueArea,
   ReservationStatus,
   ReservationWithTable,
   TableImage,
@@ -168,22 +170,7 @@ export async function getBusyRanges(venueId: string, from: Date, to: Date): Prom
   return (data ?? []) as BusyRange[];
 }
 
-/** True when a booking of `durationMinutes` starting at `start` overlaps a busy range. */
-export function isSlotTaken(
-  tableId: string,
-  start: Date,
-  durationMinutes: number,
-  busy: BusyRange[],
-): boolean {
-  const s = start.getTime();
-  const e = s + durationMinutes * 60_000;
-  return busy.some(
-    (b) =>
-      b.table_id === tableId &&
-      new Date(b.starts_at).getTime() < e &&
-      new Date(b.ends_at).getTime() > s,
-  );
-}
+export { isSlotTaken } from './floor';
 
 export async function reserveTable(params: {
   tableId: string; startsAt: Date; partySize: number; name: string; email: string; note?: string;
@@ -263,4 +250,91 @@ export function subscribeToVenueReservations(venueId: string, onChange: () => vo
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+// ---------------------------------------------------------------------------
+// Floors, buildings and the floor plan (business)
+// ---------------------------------------------------------------------------
+
+function withBackground(a: VenueArea): VenueArea {
+  return {
+    ...a,
+    features: Array.isArray(a.features) ? a.features : [],
+    background_url: a.background_path ? supabase.storage.from(BUCKET).getPublicUrl(a.background_path).data.publicUrl : null,
+  };
+}
+
+export async function listVenueAreas(venueId: string): Promise<VenueArea[]> {
+  const { data, error } = await supabase.from('venue_areas').select('*').eq('venue_id', venueId).order('sort_order').order('created_at');
+  if (error) throw error;
+  return (data as VenueArea[]).map(withBackground);
+}
+
+export async function createVenueArea(venueId: string, input: { building: string; name: string; sort_order: number; features?: VenueArea['features'] }): Promise<VenueArea> {
+  const { data, error } = await supabase.from('venue_areas').insert({ venue_id: venueId, ...input }).select('*').single();
+  if (error) throw error;
+  return withBackground(data as VenueArea);
+}
+
+export async function updateVenueArea(areaId: string, input: Partial<Pick<VenueArea, 'building' | 'name' | 'sort_order' | 'features' | 'background_path' | 'background_opacity'>>): Promise<VenueArea> {
+  const { data, error } = await supabase.from('venue_areas').update(input).eq('id', areaId).select('*').single();
+  if (error) throw error;
+  return withBackground(data as VenueArea);
+}
+
+export async function deleteVenueArea(area: VenueArea): Promise<void> {
+  const { error } = await supabase.from('venue_areas').delete().eq('id', area.id);
+  if (error) throw error;
+  if (area.background_path) await supabase.storage.from(BUCKET).remove([area.background_path]);
+}
+
+/** Several tables in one request: all are saved, or none. */
+export async function createVenueTables(venueId: string, rows: Partial<VenueTableInput>[]): Promise<VenueTable[]> {
+  const { data, error } = await supabase.from('venue_tables').insert(rows.map(r => ({ ...r, venue_id: venueId }))).select(TABLE_SELECT);
+  if (error) throw error;
+  return (data as RawTable[]).map(withUrls);
+}
+
+export async function moveVenueTable(tableId: string, x: number, y: number): Promise<void> {
+  const { error } = await supabase.from('venue_tables').update({ map_x: x, map_y: y }).eq('id', tableId);
+  if (error) throw error;
+}
+
+/** Uploads a picture of the layout to "{venueId}/floors/{areaId}/…" and returns its storage path. */
+export async function uploadFloorPicture(venueId: string, areaId: string, localUri: string): Promise<string> {
+  const body = Platform.OS === 'web' ? await (await fetch(localUri)).arrayBuffer() : await new File(localUri).arrayBuffer();
+  if (body.byteLength > 5 * 1024 * 1024) throw new Error('Choose a picture smaller than 5 MB.');
+  const bytes = new Uint8Array(body);
+  const mime = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png'
+    : bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg'
+    : bytes[0] === 0x52 && bytes[8] === 0x57 ? 'image/webp' : null;
+  if (!mime) throw new Error('Use a JPEG or PNG picture.');
+  const path = `${venueId}/floors/${areaId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mime.split('/')[1]}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mime, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+export async function removeFloorPicture(path: string): Promise<void> {
+  await supabase.storage.from(BUCKET).remove([path]);
+}
+
+/** Asks the server to read tables and landmarks from an uploaded layout picture. Nothing is saved. */
+export async function importFloorPlan(areaId: string, path: string): Promise<ImportedFloorPlan> {
+  const { data, error } = await supabase.functions.invoke('floor-plan-import', { body: { areaId, path } });
+  if (error || data?.error) {
+    let message = data?.error;
+    try { message ||= (await (error as any)?.context?.json())?.error; } catch {}
+    throw new Error(message || 'Could not read the picture. Please try again.');
+  }
+  return data as ImportedFloorPlan;
+}
+
+/** Closes (available = false) or re-opens tables for a period. Booked tables are left alone. */
+export async function setTableAvailability(tableIds: string[], start: Date, end: Date, available: boolean, reason?: string): Promise<{ changed: number; booked: number }> {
+  const { data, error } = await supabase.rpc('set_table_availability', {
+    table_keys: tableIds, period_start: start.toISOString(), period_end: end.toISOString(), available, reason: reason ?? null,
+  });
+  if (error) throw error;
+  return data as { changed: number; booked: number };
 }

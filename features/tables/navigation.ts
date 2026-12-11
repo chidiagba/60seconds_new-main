@@ -3,7 +3,7 @@
 export type TablesStackParamList = {
   // Business
   ManageTables: { venueId: string };
-  TableEditor: { venueId: string; tableId?: string };
+  TableEditor: { venueId: string; tableId?: string; areaId?: string; x?: string; y?: string };
   VenueReservations: { venueId: string };
   // Guest
   VenueTables: { venueId: string; venueName?: string };
