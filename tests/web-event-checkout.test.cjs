@@ -79,3 +79,13 @@ test('older clients can still reserve an event-wide table without a slot',async(
  assert.equal(result.status,200);
  assert.equal(x.state.rpc[0].args.requested_tables[0].startsAt,undefined);
 });
+
+test('chosen seats travel with their ticket and must match the quantity',()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const rows=methods.webCheckoutItems([{id,quantity:1,seats:['VIP:A:2']},{id,quantity:1,seats:['VIP:B:1']}],30);
+ assert.equal(JSON.stringify(rows),JSON.stringify([{id,quantity:2,seats:['VIP:A:2','VIP:B:1']}]));
+ assert.equal(JSON.stringify(methods.webCheckoutItems([{id,quantity:3}],30)),JSON.stringify([{id,quantity:3}]),'no seats key for ordinary tickets');
+ assert.throws(()=>methods.webCheckoutItems([{id,quantity:2,seats:['VIP:A:2']}],30),/one seat for each/);
+ assert.throws(()=>methods.webCheckoutItems([{id,quantity:2,seats:['VIP:A:2','VIP:A:2']}],30),/twice/);
+ for(const seats of [['DROP TABLE'],['VIP:a:1'],['VIP:A:0'],'VIP:A:1',[1]])assert.throws(()=>methods.webCheckoutItems([{id,quantity:1,seats}],30),/Invalid seat/);
+});
