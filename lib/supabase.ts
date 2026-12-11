@@ -21,7 +21,7 @@ export const fetchWithTimeout = (url: RequestInfo | URL, options: RequestInit = 
   const cancel = () => controller.abort(options.signal?.reason);
   if (options.signal?.aborted) cancel();
   else options.signal?.addEventListener('abort', cancel, { once: true });
-  const timeoutId = setTimeout(() => controller.abort(), /\/functions\/v1\/menu-scan(?:[?/#]|$)/.test(address) ? 135000 : /(?:\/auth\/v1\/(recover|signup|resend|otp)|\/functions\/v1\/send-otp(?:[?/#]|$))/.test(address) ? 45000 : 15000);
+  const timeoutId = setTimeout(() => controller.abort(), /\/functions\/v1\/(?:menu-scan|floor-plan-import|seating-map-import)(?:[?/#]|$)/.test(address) ? 135000 : /(?:\/auth\/v1\/(recover|signup|resend|otp)|\/functions\/v1\/send-otp(?:[?/#]|$))/.test(address) ? 45000 : 15000);
   return fetch(url, { ...options, signal: controller.signal }).finally(() => {
     clearTimeout(timeoutId);
     options.signal?.removeEventListener('abort', cancel);
