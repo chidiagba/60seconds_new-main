@@ -28,6 +28,15 @@ if (NotificationsModule?.setNotificationHandler) {
   });
 }
 
+const ANDROID_CHANNELS: [string, string][] = [
+  ['default', 'General'],
+  ['social', 'Followers, likes, comments and ratings'],
+  ['messages', 'Messages'],
+  ['sales', 'Sales and bookings'],
+  ['purchases', 'Payments and reservations'],
+  ['event_updates', 'Updates to events you have tickets for'],
+];
+
 async function getProfileDisplayName(userId: string) {
   const { data } = await supabase
     .from('profiles')
@@ -80,7 +89,10 @@ export default function MessageNotificationBridge() {
     let cancelled = false;
     let token: string | undefined;
     (async () => {
-      if (Platform.OS === 'android') await NotificationsModule.setNotificationChannelAsync('default', { name: 'Messages and followers', importance: 4 });
+      if (Platform.OS === 'android') {
+        // One channel per notification setting, so each can also be muted from Android's own settings.
+        for (const [id, name] of ANDROID_CHANNELS) await NotificationsModule.setNotificationChannelAsync(id, { name, importance: 4 });
+      }
       const permission = await NotificationsModule.requestPermissionsAsync();
       if (permission.status !== 'granted' || cancelled) return;
       const projectId = Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
@@ -117,8 +129,27 @@ export default function MessageNotificationBridge() {
         router.push({ pathname: '/profile', params: { userId: String(data.userId) } });
         return;
       }
+      if (data.kind === 'sale' && data.orderId) {
+        router.push({ pathname: '/order/[id]', params: { id: String(data.orderId), role: 'business' } });
+        return;
+      }
+      if (data.kind === 'video' && data.videoId) {
+        router.push({ pathname: '/video/[id]', params: { id: String(data.videoId) } });
+        return;
+      }
+      if (data.kind === 'comments' && data.videoId) {
+        router.push({ pathname: '/comments', params: { videoId: String(data.videoId) } });
+        return;
+      }
+      if (data.kind === 'reservation') {
+        router.push(data.role === 'business' ? '/tables/inbox' : '/tables/mine');
+        return;
+      }
       if (data.kind === 'event') {
-        router.push('/');
+        // Event pages are opened by their video; a new event video opens that video instead.
+        if (data.newVideoId) router.push({ pathname: '/video/[id]', params: { id: String(data.newVideoId) } });
+        else if (data.videoId) router.push({ pathname: '/event/[id]', params: { id: String(data.videoId) } });
+        else router.push('/');
         return;
       }
 
@@ -188,7 +219,7 @@ export default function MessageNotificationBridge() {
         await NotificationsModule.scheduleNotificationAsync({
           content: {
             title: senderName,
-            body: row.text || 'You have a new message.',
+            body: row.content || 'You have a new message.',
             data: {
               kind: 'message',
               chatType: 'direct',
