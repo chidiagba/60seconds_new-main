@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { s, colors } from './ui';
 
-type Props = { onChange: (day: Date) => void; value?: Date; minimumDate?: Date; maximumDate?: Date; disabled?: boolean };
+type Props = { onChange: (day: Date) => void; value?: Date; minimumDate?: Date; maximumDate?: Date; disabled?: boolean; label?: string };
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /** Shared calendar picker for native and web; dates never require typing. */
-export default function BookingDateInput({ onChange, value, minimumDate = new Date(), maximumDate, disabled }: Props) {
+export default function BookingDateInput({ onChange, value, minimumDate = new Date(), maximumDate, disabled, label = 'Booking date' }: Props) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(midnight(value || minimumDate));
   const min = midnight(minimumDate);
@@ -21,8 +21,8 @@ export default function BookingDateInput({ onChange, value, minimumDate = new Da
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const move = (offset: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   return <>
-    <Text style={s.label}>Booking date</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel="Choose booking date" disabled={disabled} style={s.input} onPress={() => { setMonth(midnight(value || minimumDate)); setOpen(true); }}>
+    <Text style={s.label}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${label.toLowerCase()}`} disabled={disabled} style={s.input} onPress={() => { setMonth(midnight(value || minimumDate)); setOpen(true); }}>
       <Text style={s.body}>📅 {value ? value.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : 'Choose a date'}</Text>
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
