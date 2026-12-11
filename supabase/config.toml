@@ -548,3 +548,7 @@ verify_jwt = false
 [functions.floor-plan-import]
 enabled = true
 verify_jwt = true
+
+[functions.seating-map-import]
+enabled = true
+verify_jwt = true

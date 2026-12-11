@@ -138,7 +138,7 @@ function Landmark({ feature: f }: { feature: FloorFeature }) {
 }
 
 /** A marker that can be dragged in arrange mode and tapped otherwise. */
-function Draggable(props: {
+export function Draggable(props: {
   x: number; y: number; size: { width: number; height: number }; enabled: boolean; min?: number; max?: number;
   onDrop: (x: number, y: number) => void; onTap?: () => void; onDragStateChange?: (dragging: boolean) => void;
   style: object; children: React.ReactNode; accessibilityLabel?: string; accessibilityState?: object;

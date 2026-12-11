@@ -12,7 +12,7 @@ export function ProfileTableActions() {
   const router = useRouter();
   const { user, profile } = useAuth();
   if (!user) return null;
-  const links = [{ title: 'My reservations', path: 'mine', icon: CalendarDays }, ...(profile?.user_type === 'business' ? [{ title: 'Manage tables & availability', path: 'manage', icon: LayoutGrid }, { title: 'Table reservations', path: 'inbox', icon: CalendarDays }, { title: 'Book a table', path: 'venue', icon: CalendarDays }] : [])];
+  const links = [{ title: 'My reservations', path: 'mine', icon: CalendarDays }, ...(profile?.user_type === 'business' ? [{ title: 'Manage tables & availability', path: 'manage', icon: LayoutGrid }, { title: 'Table reservations', path: 'inbox', icon: CalendarDays }, { title: 'Book a table', path: 'venue', icon: CalendarDays }, { title: 'Seating plans (stadiums, halls)', path: '/seating', icon: LayoutGrid }] : [])];
   return (
     <View style={styles.container}>
       <View style={styles.card}>
@@ -26,7 +26,7 @@ export function ProfileTableActions() {
         <View style={styles.links}>
           {links.map(({ title, path, icon: Icon }, index) => (
             <Pressable key={path} accessibilityRole="button" accessibilityLabel={title}
-              onPress={() => router.push({ pathname: `/tables/${path}`, params: path === 'mine' ? {} : { venueId: user.id, venueName: profile?.business_name || profile?.full_name } } as any)}
+              onPress={() => router.push(path.startsWith('/') ? (path as any) : ({ pathname: `/tables/${path}`, params: path === 'mine' ? {} : { venueId: user.id, venueName: profile?.business_name || profile?.full_name } } as any))}
               style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.pressed]}>
               <Icon size={19} color={theme.primaryLight} strokeWidth={1.8} />
               <Text style={styles.rowTitle}>{title}</Text>
