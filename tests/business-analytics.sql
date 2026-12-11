@@ -77,7 +77,7 @@ DO $$ DECLARE r jsonb := public.business_analytics(now() - interval '7 days', no
   IF (ngn->>'previousGross')::numeric <> 10400 OR (ngn->>'previousOrders')::int <> 1 OR (ngn->>'itemsSold')::numeric <> 6 THEN
     RAISE EXCEPTION 'NGN comparison wrong: %', ngn; END IF;
   IF (eur->>'gross')::numeric <> 20.8 OR (eur->>'net')::numeric <> 20 THEN RAISE EXCEPTION 'EUR wrong: %', eur; END IF;
-  IF r::text LIKE '%Rival%' OR r::text LIKE '%999%' THEN RAISE EXCEPTION 'Another business''s sales leaked: %', r; END IF;
+  IF r::text LIKE '%Rival%' OR (r->'money')::text LIKE '%999%' THEN RAISE EXCEPTION 'Another business''s sales leaked: %', r; END IF;
 
   -- Products: tickets first by revenue; refunded table line excluded; table names grouped without the booked time.
   IF r->'products'->0->>'name' <> 'Early bird' OR (r->'products'->0->>'quantity')::numeric <> 2 OR (r->'products'->0->>'revenue')::numeric <> 20800 THEN

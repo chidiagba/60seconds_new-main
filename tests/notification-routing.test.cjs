@@ -23,3 +23,21 @@ test('a pending response cannot navigate after logout or unmount cleanup',()=>{
 });
 
 test('purchase completion notification opens the fulfilled order',()=>{const f=fixture();f.response('order-1',{kind:'order',orderId:'paid-order'});assert.equal(f.calls[0].pathname,'/order/[id]');assert.equal(f.calls[0].params.id,'paid-order');});
+
+test('likes, comments and sales open the right screen',()=>{
+ const f=fixture();
+ f.response('like',{kind:'video',videoId:'v1'});f.response('comment',{kind:'comments',videoId:'v1',commentId:'c1'});f.response('sale',{kind:'sale',orderId:'o1'});
+ assert.equal(f.calls[0].pathname,'/video/[id]');assert.equal(f.calls[0].params.id,'v1');
+ assert.equal(f.calls[1].pathname,'/comments');assert.equal(f.calls[1].params.videoId,'v1');
+ assert.equal(f.calls[2].pathname,'/order/[id]');assert.equal(f.calls[2].params.role,'business');
+});
+test('reservations open the venue inbox or the guest list of bookings',()=>{
+ const f=fixture();f.response('r1',{kind:'reservation',role:'business'});f.response('r2',{kind:'reservation',role:'guest'});
+ assert.deepEqual(f.calls,['/tables/inbox','/tables/mine']);
+});
+test('event updates open the event, and a new event video opens that video',()=>{
+ const f=fixture();f.response('e1',{kind:'event',eventId:'e',videoId:'main'});f.response('e2',{kind:'event',eventId:'e',videoId:'main',newVideoId:'clip'});f.response('e3',{kind:'event',eventId:'e'});
+ assert.equal(f.calls[0].pathname,'/event/[id]');assert.equal(f.calls[0].params.id,'main');
+ assert.equal(f.calls[1].pathname,'/video/[id]');assert.equal(f.calls[1].params.id,'clip');
+ assert.equal(f.calls[2],'/');
+});

@@ -3,6 +3,7 @@ import { recordContentView } from '@/utils/view-tracking';
 import AvatarImage from '@/components/AvatarImage';
 import { logger } from '@/lib/logger';
 import EventTableManager from '@/features/event-tables/EventTableManager';
+import EventAnnouncements from '@/components/events/EventAnnouncements';
 import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -699,6 +700,7 @@ export default function EventScreen() {
                 <Text style={{color:'#fff',fontWeight:'bold'}}>Tickets, products & table reservations</Text>
               </TouchableOpacity>
               {isBusinessOwner && <EventTableManager eventId={video.eventId} />}
+              <EventAnnouncements eventId={video.eventId} isOrganiser={isBusinessOwner} />
             </View>}
             <BusinessVouchersSection businessId={video.userId} />
 
