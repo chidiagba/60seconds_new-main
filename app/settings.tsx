@@ -1,13 +1,14 @@
 import { logger } from '@/lib/logger';
 import { ProfileTableActions } from '@/features/tables/ProfileTableActions';
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Platform, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronRight, User, Bell, Shield, LogOut, Info, HelpCircle, Lock } from "lucide-react-native";
+import { ChevronRight, User, Bell, Shield, LogOut, Info, HelpCircle, Lock, ShieldCheck } from "lucide-react-native";
 import Colors from "@/constants/colors";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "@/lib/auth";
+import { isModerationAdmin } from "@/features/moderation/api";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -31,6 +32,8 @@ export default function SettingsScreen() {
     }
   }
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
+  useEffect(() => { if (user) isModerationAdmin().then(setIsModerator); }, [user]);
 
   const withTimeout = <T,>(promise: Promise<T>, ms: number, message: string) =>
     Promise.race([
@@ -109,6 +112,16 @@ export default function SettingsScreen() {
           onPress={() => router.push("/privacy-security")}
         />
       </SettingsSection>
+
+      {isModerator && (
+        <SettingsSection title="Admin">
+          <SettingsItem
+            icon={<ShieldCheck size={18} color={Colors.dark.text} />}
+            label="Content moderation"
+            onPress={() => router.push("/admin/moderation")}
+          />
+        </SettingsSection>
+      )}
 
       {/* Help Section */}
       <SettingsSection title="Help & Info">

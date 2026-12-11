@@ -147,32 +147,70 @@ the admin queue.
 
 ## Reviewing flagged videos (admins)
 
-**See what is waiting:** Table Editor → `flagged_videos_review`. It shows each flagged video
-with its categories (`violence`, `political`, `not_nightlife`, `other_unsafe`, `low_confidence`,
-`no_frames`, `check_failed`), the reason Claude gave, a link to the video, and the uploader.
-Open `video_url` to watch it.
+The Supabase dashboard cannot play videos, so review happens in the app:
+**Settings → Admin → Content moderation** (on the web: `/admin/moderation`). The entry only
+appears for accounts listed in `public.moderation_admins`.
 
-**Decide:** Table Editor → `flagged_videos`, find the row by `video_id`, and change `status`:
-
-- `released` — the video becomes public.
-- `removed` — the video disappears for everyone, including the uploader.
-
-`reviewed_at` and `reviewed_by` are filled in automatically, and `admin_note` is free text.
-Or, in the SQL editor:
+### Make someone an admin (once, in the SQL editor)
 
 ```sql
-select public.release_flagged_video('<video id>', 'Venue promo, fine');
-select public.remove_flagged_video('<video id>', 'Street fight');
+insert into public.moderation_admins (user_id, note)
+select id, 'Content lead' from auth.users where email = 'admin@example.com';
+-- remove: delete from public.moderation_admins where user_id = (select id from auth.users where email = 'admin@example.com');
 ```
 
-Useful queries:
+### Review
+
+| List | What is in it |
+|---|---|
+| **To review** | Flagged by the automatic check, or waiting for a person because no check could be made (no API key, no frames, repeated failures) |
+| **Not checked yet** | New uploads still waiting for the automatic check; you can decide now instead of waiting |
+| **Approved** / **Rejected** | Decisions so far, with who decided, when, and the note |
+
+Each card plays the video and shows the title, description, hashtags, place, uploader, and
+why it was flagged. Add an optional note, then:
+
+- **Approve** — the video is released at once to every feed (home, nearby, profile, event pages).
+- **Reject** (tap twice to confirm) — the video is hidden for everyone, including the uploader,
+  and its video and cover files are deleted from Storage. Only the uploader's own files are
+  deleted (their folder in `videos`, their covers in `images/thumbnails`), and never a file another
+  visible video still uses. If deleting fails, the sweep below retries.
+
+If the uploader later edits an approved video, it goes back for a fresh check, as before.
+
+### Deploy
+
+```bash
+supabase db push                                   # migration 20261211100000_moderation_admin_review.sql
+supabase functions deploy moderation-admin         # uses the existing MODERATION_WORKER_SECRET
+```
+
+Then add a sweep that deletes files of videos rejected outside the app (Table Editor or
+`remove_flagged_video`) and retries failed deletions:
 
 ```sql
--- Waiting for review, oldest first
-select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;
+select cron.schedule('moderation-file-cleanup', '*/10 * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_project_url')
+           || '/functions/v1/moderation-admin',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_worker_secret')
+    ),
+    body := '{"action": "purge"}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+$$);
+```
 
--- Decisions so far
-select moderation_status, count(*) from public.videos group by 1;
+Make sure `ALLOWED_ORIGINS` includes the web app's address so admins can review on the web.
+
+### From the SQL editor (still works)
+
+```sql
+select public.release_flagged_video('<video id>', 'Venue promo, fine');   -- approve
+select public.remove_flagged_video('<video id>', 'Street fight');         -- reject; the sweep deletes the files
+select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;
 ```
 
 ## Cost
@@ -189,8 +227,7 @@ https://platform.claude.com/docs/en/models/overview.
 - **The app supplies the frames for new uploads.** A tampered app could send misleading frames.
   The backfill script avoids this by extracting frames itself with ffmpeg; doing the same for new
   uploads would need a small server (not an Edge Function) running ffmpeg.
-- **Removed videos stay in storage.** They are hidden everywhere in the app, but the file still
-  exists in the public `videos` bucket, and anyone who already had its direct link can still open
-  it. Delete the file in Storage if it must be gone completely.
+- **Deleted files can stay cached for a while.** Rejected videos' files are deleted from Storage,
+  but a CDN or browser that already loaded a public link may keep a copy for a short time.
 - **The model can be wrong.** Thresholds lean towards flagging, so expect some false positives
   (for example, dark club footage that is hard to read) in the admin queue, especially at first.
