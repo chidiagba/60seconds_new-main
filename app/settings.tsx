@@ -92,7 +92,7 @@ export default function SettingsScreen() {
         <SettingsItem
           icon={<Bell size={18} color={Colors.dark.text} />}
           label="Notifications"
-          onPress={() => Alert.alert('Notifications', 'Notifications screen coming soon')}
+          onPress={() => router.push('/notification-settings')}
         />
       </SettingsSection>
 
