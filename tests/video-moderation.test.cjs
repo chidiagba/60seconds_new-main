@@ -10,9 +10,9 @@ function load(file) {
 }
 const m = load('supabase/functions/_shared/video-moderation.ts');
 const verdict = (patch = {}) => ({ content_summary: 'A crowded club dance floor.', violent: false,
-  political: false, religious: false, confidence: 0.92, reason: 'DJ booth and dancing crowd.', ...patch });
+  political: false, religious: false, nudity: false, hate: false, drugs: false, confidence: 0.92, reason: 'DJ booth and dancing crowd.', ...patch });
 
-test('anything that is not violent, political or religious is approved', () => {
+test('anything outside the six reasons is approved', () => {
   const decision = m.decide(verdict());
   assert.equal(decision.approved, true);
   assert.deepEqual([...decision.categories], []);
@@ -20,24 +20,30 @@ test('anything that is not violent, political or religious is approved', () => {
   assert.equal(m.decide(verdict({ confidence: 0.2, content_summary: 'Very dark frames with coloured lights.' })).approved, true);
 });
 
-test('violent, political and religious videos are flagged with every matching reason', () => {
+test('each of the six reasons is flagged, with every matching reason', () => {
   assert.deepEqual([...m.decide(verdict({ violent: true })).categories], ['violence']);
   assert.deepEqual([...m.decide(verdict({ political: true })).categories], ['political']);
   assert.deepEqual([...m.decide(verdict({ religious: true })).categories], ['religious']);
-  const many = m.decide(verdict({ violent: true, political: true, religious: true }));
+  assert.deepEqual([...m.decide(verdict({ nudity: true })).categories], ['nudity']);
+  assert.deepEqual([...m.decide(verdict({ hate: true })).categories], ['hate']);
+  assert.deepEqual([...m.decide(verdict({ drugs: true })).categories], ['drugs']);
+  const many = m.decide(verdict({ violent: true, political: true, religious: true, nudity: true, hate: true, drugs: true }));
   assert.equal(many.approved, false);
-  assert.deepEqual([...many.categories], ['violence', 'political', 'religious']);
+  assert.deepEqual([...many.categories], ['violence', 'political', 'religious', 'nudity', 'hate', 'drugs']);
   // A suspected violation goes to a person even when the model is unsure.
   assert.equal(m.decide(verdict({ violent: true, confidence: 0.3 })).approved, false);
 });
 
-test('the policy names only the three reasons and never flags music', () => {
+test('the policy names only the six reasons, never flags music, and keeps alcohol and outfits allowed', () => {
   const p = m.MODERATION_SYSTEM_PROMPT;
-  assert.match(p, /ONLY for these three reasons/);
+  assert.match(p, /ONLY for these six reasons/);
+  assert.match(p, /Alcohol, cocktails, bottle service, cigarettes, vapes and shisha/);
+  assert.match(p, /Revealing outfits, swimwear/);
+  assert.match(p, /possible minor|may be a minor/);
   assert.match(p, /Music is never a reason to flag/);
   assert.match(p, /gospel/);
   assert.doesNotMatch(p, /nightlife-related/i);
-  assert.deepEqual(Object.keys(m.MODERATION_TOOL.input_schema.properties).sort(), ['confidence', 'content_summary', 'political', 'reason', 'religious', 'violent']);
+  assert.deepEqual(Object.keys(m.MODERATION_TOOL.input_schema.properties).sort(), ['confidence', 'content_summary', 'drugs', 'hate', 'nudity', 'political', 'reason', 'religious', 'violent']);
 });
 
 test('only a well-formed tool call is accepted, and confidence is clamped', () => {
@@ -47,6 +53,7 @@ test('only a well-formed tool call is accepted, and confidence is clamped', () =
   assert.throws(() => m.parseVerdict({ content: [{ type: 'tool_use', name: m.MODERATION_TOOL_NAME, input: { violent: 'no' } }] }));
   // An old-style answer without the religious field is not accepted.
   assert.throws(() => m.parseVerdict({ content: [{ type: 'tool_use', name: m.MODERATION_TOOL_NAME, input: { ...verdict(), religious: undefined } }] }));
+  assert.throws(() => m.parseVerdict({ content: [{ type: 'tool_use', name: m.MODERATION_TOOL_NAME, input: { ...verdict(), drugs: undefined } }] }));
 });
 
 test('uploader text is fenced as data and cannot close the fence', () => {
@@ -110,7 +117,7 @@ test('with a key, a video without frames is checked from its text and published 
     fetch: async (url, init) => {
       sent.push(JSON.parse(init.body));
       return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: m.MODERATION_TOOL_NAME,
-        input: { content_summary: 'Party announcement.', violent: false, political: false, religious: false, confidence: 0.7, reason: 'Music event text.' } }] }), { status: 200 });
+        input: { content_summary: 'Party announcement.', violent: false, political: false, religious: false, nudity: false, hate: false, drugs: false, confidence: 0.7, reason: 'Music event text.' } }] }), { status: 200 });
     },
     require: name => name.includes('cors') ? { corsForRequest: () => ({}) }
       : name.includes('service-client') ? { createServiceClient: () => db }

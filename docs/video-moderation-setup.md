@@ -24,11 +24,14 @@ See `migration-setup-2026-12-07.txt` for deployment evidence and GitHub status.
 # Video content moderation — setup and admin guide
 
 When an Anthropic key is configured, uploaded videos are checked by Claude (vision) against the content policy. Without it, the deployed worker requires manual admin review. The policy is:
-only **violent**, **political** or **religious** content is flagged. Everything else is published,
+only **violent**, **political**, **religious**, **nudity or sexual**, **hate** and **illegal drug**
+content is flagged. Everything else is published,
 including music of every genre playing in the background (gospel and songs with political or
 religious lyrics included), and dark or blurry club footage. A video is political or religious
 only when it is itself a rally, campaign, service, sermon or ritual, not because of a song, a flag
-or a cross in the crowd. If there are no frames, the title, description and hashtags are checked.
+or a cross in the crowd. Revealing outfits, swimwear and dancing are not nudity; alcohol, cigarettes,
+vapes and shisha are not drugs. Any sexualised content involving a possible minor is flagged.
+If there are no frames, the title, description and hashtags are checked.
 
 | Status on `videos.moderation_status` | Who can see the video |
 |---|---|
@@ -152,7 +155,8 @@ the admin queue.
 No app account is needed. Everything happens in the Supabase dashboard.
 
 **1. Find what is waiting.** Table Editor → `flagged_videos` → filter `status` = `flagged`.
-Each row shows `video_title`, `uploaded_by`, `categories` (`violence`, `political`, `religious`, or `check_failed` when the check could not run),
+Each row shows `video_title`, `uploaded_by`, `categories` (`violence`, `political`, `religious`, `nudity`, `hate`, `drugs`, or `check_failed` when
+the check could not run),
 the `reason`, and the `confidence` of the automatic check. Rows flagged before 11 December 2026 may
 show older categories (`not_nightlife`, `other_unsafe`, `low_confidence`, `no_frames`); see
 *Re-checking videos flagged under the old rules* below.
@@ -209,16 +213,17 @@ $$);
 ### Re-checking videos flagged under the old rules
 
 Videos flagged before this change for reasons the policy no longer uses (`not_nightlife`,
-`other_unsafe`, `low_confidence`, `no_frames`) can be checked again with the new rules. Run in the
-SQL editor; the scheduled check picks them up within a few minutes and publishes those that are not
-violent, political or religious:
+`other_unsafe`, `low_confidence`, `no_frames`) can be checked again with the new rules (`other_unsafe`
+ones are re-checked too, now against the separate nudity, hate and drug rules). Run in the
+SQL editor; the scheduled check picks them up within a few minutes and publishes those that do not
+fall under any of the six reasons:
 
 ```sql
 update public.videos v
    set moderation_status = 'pending', moderation_attempts = 0, moderation_claimed_at = null, moderation_error = null
   from public.flagged_videos f
  where f.video_id = v.id and f.status = 'flagged' and v.moderation_status = 'flagged'
-   and not (f.categories && array['violence', 'political', 'religious']);
+   and not (f.categories && array['violence', 'political', 'religious', 'nudity', 'hate', 'drugs']);
 ```
 
 Or approve them directly: set `status` to `released` on those rows in the Table Editor.
@@ -239,10 +244,7 @@ https://platform.claude.com/docs/en/models/overview.
   uploads would need a small server (not an Edge Function) running ffmpeg.
 - **Deleted files can stay cached for a while.** Rejected videos' files are deleted from Storage,
   but a CDN or browser that already loaded a public link may keep a copy for a short time.
-- **The model can be wrong.** It flags anything it suspects is violent, political or religious, even
+- **The model can be wrong.** It flags anything it suspects falls under one of the six reasons, even
   when unsure, so a person decides; everything else is published without review.
-- **Nudity, hate symbols and drug use are not flagged** under the current policy, which covers only
-  violent, political and religious content. App stores expect user content to be moderated for these;
-  add them back to the policy in `_shared/video-moderation.ts` if needed.
 - **Without `ANTHROPIC_API_KEY` nothing is checked automatically**: every upload is held with
   `check_failed` until an admin releases it.
