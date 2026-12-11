@@ -98,27 +98,15 @@ async function moderate(db: ServiceDatabase, video: ClaimedVideo): Promise<strin
       const cover = await loadThumbnail(video.thumbnail_url).catch(() => null);
       if (cover) images.push(cover);
     }
-    let outcome: string;
-    if (!images.length) {
-      // Text alone cannot show violence; a person decides.
-      const { data, error } = await db.rpc('record_video_moderation', {
-        video_key: video.id, expected_claim: video.moderation_claimed_at, approved: false, flag_categories: ['no_frames'],
-        flag_reason: 'No frames or cover image were available to check automatically.',
-        flag_confidence: null, model_name: null, frame_count: 0,
-      });
-      if (error) throw error;
-      outcome = data;
-    } else {
-      const { model, verdict } = await askClaude(video, images);
-      const minConfidence = Number(Deno.env.get('MODERATION_MIN_CONFIDENCE') || '0.6');
-      const decision = decide(verdict, Number.isFinite(minConfidence) ? minConfidence : 0.6);
-      const { data, error } = await db.rpc('record_video_moderation', {
-        video_key: video.id, expected_claim: video.moderation_claimed_at, approved: decision.approved, flag_categories: decision.categories,
-        flag_reason: decision.reason, flag_confidence: decision.confidence, model_name: model, frame_count: images.length,
-      });
-      if (error) throw error;
-      outcome = data;
-    }
+    // With no frames or cover, the title, description and hashtags are still checked.
+    const { model, verdict } = await askClaude(video, images);
+    const decision = decide(verdict);
+    const { data: outcome, error } = await db.rpc('record_video_moderation', {
+      video_key: video.id, expected_claim: video.moderation_claimed_at, approved: decision.approved, flag_categories: decision.categories,
+      flag_reason: images.length ? decision.reason : `Checked from the title, description and hashtags only (no frames). ${decision.reason}`,
+      flag_confidence: decision.confidence, model_name: model, frame_count: images.length,
+    });
+    if (error) throw error;
     // Frames are only needed for the check itself.
     if (paths.length) await db.storage.from(FRAMES_BUCKET).remove(paths).catch(() => {});
     return outcome;

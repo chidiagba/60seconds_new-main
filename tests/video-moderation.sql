@@ -100,8 +100,10 @@ UPDATE public.flagged_videos SET status='released' WHERE video_id='0000000b-0000
 DO $$ BEGIN
   IF (SELECT moderation_status FROM public.videos WHERE id='0000000b-0000-0000-0000-000000000002')<>'approved' THEN
     RAISE EXCEPTION 'Release did not publish the video'; END IF;
-  IF (SELECT reviewed_at FROM public.flagged_videos WHERE video_id='0000000b-0000-0000-0000-000000000002') IS NULL THEN
-    RAISE EXCEPTION 'Review time not stamped'; END IF;
+  IF EXISTS (SELECT 1 FROM public.flagged_videos WHERE video_id='0000000b-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION 'Released video still in the flag list'; END IF;
+  IF (SELECT count(*) FROM public.video_moderation_log WHERE video_id='0000000b-0000-0000-0000-000000000002' AND decision='released') <> 1 THEN
+    RAISE EXCEPTION 'Release not logged'; END IF;
 END $$;
 SELECT public.remove_flagged_video('0000000b-0000-0000-0000-000000000002','Policy breach');
 SET LOCAL ROLE authenticated;
