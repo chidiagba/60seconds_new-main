@@ -535,5 +535,5 @@ verify_jwt = false
 verify_jwt = false
 import_map = "./functions/email-analytics-report/deno.json"
 
-[functions.moderation-admin]
+[functions.moderation-file-cleanup]
 verify_jwt = false

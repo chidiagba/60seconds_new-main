@@ -35,7 +35,7 @@ it must be **nightlife-related**, and must not be **violent**, **political**, or
 | `removed` — an admin removed it | Nobody |
 | `legacy` — uploaded before moderation existed, not yet checked | Everyone (until the backfill runs) |
 
-Flagged videos are listed in **`public.flagged_videos`**, where an admin releases or removes them.
+Flagged videos are listed in **`public.flagged_videos`**, where an admin watches them and releases or removes them from the Supabase dashboard (see *Reviewing flagged videos* below).
 
 ## How it works
 
@@ -145,72 +145,62 @@ Ship a new app build so uploads send frames straight away. Uploads from older ap
 hidden until checked, but the sweep only has their cover image to go on, so more of them will land in
 the admin queue.
 
-## Reviewing flagged videos (admins)
+## Reviewing flagged videos (admins, in the Supabase dashboard)
 
-The Supabase dashboard cannot play videos, so review happens in the app:
-**Settings → Admin → Content moderation** (on the web: `/admin/moderation`). The entry only
-appears for accounts listed in `public.moderation_admins`.
+No app account is needed. Everything happens in the Supabase dashboard.
 
-### Make someone an admin (once, in the SQL editor)
+**1. Find what is waiting.** Table Editor → `flagged_videos` → filter `status` = `flagged`.
+Each row shows `video_title`, `uploaded_by`, `categories` (`violence`, `political`,
+`not_nightlife`, `other_unsafe`, `low_confidence`, `no_frames`, `check_failed`), the `reason`,
+and the `confidence` of the automatic check.
+
+**2. Watch the video.** Either:
+- copy the link in `watch_video` (and `cover_image` for the cover) and open it in a new browser tab, or
+- go to **Storage → videos**, open the folder and file shown in `storage_file`
+  (for example `videos / <uploader id>/1733912345_ab12cd.mp4`) and press play in the preview.
+
+**3. Decide.** In the same row, change `status` with the dropdown:
+
+| Set `status` to | What happens |
+|---|---|
+| `released` | **Approved.** The video appears in every feed straight away (home, nearby, profiles, event pages). |
+| `removed` | **Rejected.** The video disappears for everyone, including the uploader, straight away. Within a few minutes its video and cover files are deleted from Storage; `storage_deleted_at` then shows when. |
+
+`reviewed_at` and `reviewed_by` fill in automatically; write anything you like in `admin_note`.
+Only the uploader's own files are deleted (their folder in `videos`, their covers in
+`images/thumbnails`), and never a file another visible video still uses. If an uploader later
+edits an approved video, it goes back for a fresh check.
+
+The same in the SQL editor:
 
 ```sql
-insert into public.moderation_admins (user_id, note)
-select id, 'Content lead' from auth.users where email = 'admin@example.com';
--- remove: delete from public.moderation_admins where user_id = (select id from auth.users where email = 'admin@example.com');
+select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;  -- what is waiting
+select public.release_flagged_video('<video id>', 'Venue promo, fine');                   -- approve
+select public.remove_flagged_video('<video id>', 'Street fight');                         -- reject
 ```
 
-### Review
-
-| List | What is in it |
-|---|---|
-| **To review** | Flagged by the automatic check, or waiting for a person because no check could be made (no API key, no frames, repeated failures) |
-| **Not checked yet** | New uploads still waiting for the automatic check; you can decide now instead of waiting |
-| **Approved** / **Rejected** | Decisions so far, with who decided, when, and the note |
-
-Each card plays the video and shows the title, description, hashtags, place, uploader, and
-why it was flagged. Add an optional note, then:
-
-- **Approve** — the video is released at once to every feed (home, nearby, profile, event pages).
-- **Reject** (tap twice to confirm) — the video is hidden for everyone, including the uploader,
-  and its video and cover files are deleted from Storage. Only the uploader's own files are
-  deleted (their folder in `videos`, their covers in `images/thumbnails`), and never a file another
-  visible video still uses. If deleting fails, the sweep below retries.
-
-If the uploader later edits an approved video, it goes back for a fresh check, as before.
-
-### Deploy
+### Deploy this part
 
 ```bash
-supabase db push                                   # migration 20261211100000_moderation_admin_review.sql
-supabase functions deploy moderation-admin         # uses the existing MODERATION_WORKER_SECRET
+supabase db push                                       # migration 20261211100000_moderation_dashboard_review.sql
+supabase functions deploy moderation-file-cleanup     # uses the existing MODERATION_WORKER_SECRET
 ```
 
-Then add a sweep that deletes files of videos rejected outside the app (Table Editor or
-`remove_flagged_video`) and retries failed deletions:
+Then schedule the clean-up in the SQL editor (it uses the Vault secrets from step 4 above):
 
 ```sql
-select cron.schedule('moderation-file-cleanup', '*/10 * * * *', $$
+select cron.schedule('moderation-file-cleanup', '*/5 * * * *', $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_project_url')
-           || '/functions/v1/moderation-admin',
+           || '/functions/v1/moderation-file-cleanup',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_worker_secret')
     ),
-    body := '{"action": "purge"}'::jsonb,
+    body := '{}'::jsonb,
     timeout_milliseconds := 60000
   );
 $$);
-```
-
-Make sure `ALLOWED_ORIGINS` includes the web app's address so admins can review on the web.
-
-### From the SQL editor (still works)
-
-```sql
-select public.release_flagged_video('<video id>', 'Venue promo, fine');   -- approve
-select public.remove_flagged_video('<video id>', 'Street fight');         -- reject; the sweep deletes the files
-select * from public.flagged_videos_review where status = 'flagged' order by flagged_at;
 ```
 
 ## Cost

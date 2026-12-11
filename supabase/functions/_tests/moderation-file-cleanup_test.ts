@@ -1,5 +1,5 @@
-// moderation-admin: which files are deleted, and the handler against a fake Supabase.
-import { groupByBucket, storageObject } from '../moderation-admin/storage-files.ts';
+// moderation-file-cleanup: which files are deleted, and the handler against a fake Supabase.
+import { groupByBucket, storageObject } from '../moderation-file-cleanup/storage-files.ts';
 
 const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
 const P = 'https://abc.supabase.co';
@@ -29,27 +29,17 @@ Deno.test('only the uploader\'s own video and cover objects are deletable', () =
 // ---- handler against fakes ----
 Deno.env.set('SUPABASE_URL', P);
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service');
-Deno.env.set('SUPABASE_ANON_KEY', 'anon');
 Deno.env.set('MODERATION_WORKER_SECRET', 'worker-secret');
 
 const fake = {
-  decide: { status: 200, body: {} as unknown },
   removed: [] as { bucket: string; paths: string[] }[],
   recorded: [] as Record<string, unknown>[],
-  rpcAuth: [] as string[],
   toDelete: [] as unknown[],
 };
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-  if (url.pathname === '/auth/v1/user') {
-    return request.headers.get('authorization') === 'Bearer admin-token' ? json({ id: 'a', email: 'admin@x.test', aud: 'authenticated' }) : json({ msg: 'bad' }, 401);
-  }
-  if (url.pathname === '/rest/v1/rpc/moderation_decide') {
-    fake.rpcAuth.push(request.headers.get('authorization') || '');
-    return json(fake.decide.body, fake.decide.status);
-  }
   if (url.pathname === '/rest/v1/rpc/record_moderation_file_deletion') { fake.recorded.push(await request.json()); return json(null); }
   if (url.pathname === '/rest/v1/rpc/moderation_files_to_delete') return json(fake.toDelete);
   const remove = url.pathname.match(/^\/storage\/v1\/object\/([^/]+)$/);
@@ -65,50 +55,32 @@ let handler: ((req: Request) => Promise<Response>) | undefined;
 async function loadHandler() {
   if (!handler) {
     (Deno as unknown as { serve: unknown }).serve = (h: typeof handler) => { handler = h; };
-    await import('../moderation-admin/index.ts');
+    await import('../moderation-file-cleanup/index.ts');
   }
   return handler!;
 }
-const call = async (body: unknown, token = 'admin-token') => (await loadHandler())(new Request('https://fn/moderation-admin', {
+const call = async (body: unknown, token: string) => (await loadHandler())(new Request('https://fn/moderation-file-cleanup', {
   method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: 'https://60secondsapp.io' }, body: JSON.stringify(body),
 }));
 const VID = '0000000d-0000-0000-0000-000000000002';
 
-Deno.test('reject: decision as the admin, then the files are deleted and recorded', async () => {
-  fake.removed = []; fake.recorded = []; fake.rpcAuth = [];
-  fake.decide = { status: 200, body: { status: 'removed', userId: U, files: [
-    { url: `${P}/storage/v1/object/public/videos/${U}/2.mp4`, kind: 'video' },
-    { url: `${P}/storage/v1/object/public/images/thumbnails/${U}_2.jpg`, kind: 'thumbnail' },
-    { url: 'https://cdn.elsewhere.example/2.mp4', kind: 'video' },
-  ] } };
-  const res = await call({ action: 'reject', videoId: VID, note: 'Violence' });
-  const body = await res.json();
-  assert(res.status === 200 && body.status === 'removed' && body.filesDeleted === true, `reject reply ${res.status} ${JSON.stringify(body)}`);
-  assert(fake.rpcAuth[0] === 'Bearer admin-token', 'decision must run with the admin\'s own token');
-  assert(JSON.stringify(fake.removed) === JSON.stringify([{ bucket: 'videos', paths: [`${U}/2.mp4`] }, { bucket: 'images', paths: [`thumbnails/${U}_2.jpg`] }]), `removed ${JSON.stringify(fake.removed)}`);
-  assert(fake.recorded.length === 1 && fake.recorded[0].failure === null, 'deletion recorded');
-});
-
-Deno.test('approve deletes nothing; non-admins and bad input are refused', async () => {
+Deno.test('only the worker may run it', async () => {
   fake.removed = [];
-  fake.decide = { status: 200, body: { status: 'approved', files: [] } };
-  const ok = await call({ action: 'approve', videoId: VID });
-  assert(ok.status === 200 && (await ok.json()).status === 'approved' && fake.removed.length === 0, 'approve');
-  fake.decide = { status: 400, body: { code: '42501', message: 'Only moderation admins can review videos' } };
-  const denied = await call({ action: 'reject', videoId: VID });
-  assert(denied.status === 403 && fake.removed.length === 0, `non-admin ${denied.status}`);
-  assert((await call({ action: 'reject', videoId: VID }, 'stolen')).status === 401, 'bad token');
-  assert((await call({ action: 'delete', videoId: VID })).status === 400, 'unknown action');
-  assert((await call({ action: 'approve', videoId: 'x' })).status === 400, 'bad id');
-  const worker = await call({ action: 'reject', videoId: VID }, 'worker-secret');
-  assert(worker.status === 400, 'worker cannot decide');
+  assert((await call({}, 'someone')).status === 401, 'wrong secret refused');
+  assert((await call({}, 'service')).status === 401, 'service key is not the worker secret');
+  assert(fake.removed.length === 0, 'nothing deleted');
 });
 
-Deno.test('purge deletes files of videos rejected in the dashboard', async () => {
+Deno.test('deletes the files of videos rejected in the dashboard, and only the uploader\'s', async () => {
   fake.removed = []; fake.recorded = [];
-  fake.toDelete = [{ video_id: VID, user_id: U, files: [{ url: `${U}/9.mp4`, kind: 'video' }] }];
-  const res = await call({ action: 'purge' }, 'worker-secret');
+  fake.toDelete = [{ video_id: VID, user_id: U, files: [
+    { url: `${U}/9.mp4`, kind: 'video' },
+    { url: `${P}/storage/v1/object/public/images/thumbnails/${U}_9.jpg`, kind: 'thumbnail' },
+    { url: `${P}/storage/v1/object/public/videos/someone-else/9.mp4`, kind: 'video' },
+  ] }];
+  const res = await call({}, 'worker-secret');
   const body = await res.json();
   assert(res.status === 200 && body.deleted === 1 && body.failed === 0, JSON.stringify(body));
-  assert(fake.removed[0].bucket === 'videos' && fake.removed[0].paths[0] === `${U}/9.mp4`, 'purged object');
+  assert(JSON.stringify(fake.removed) === JSON.stringify([{ bucket: 'videos', paths: [`${U}/9.mp4`] }, { bucket: 'images', paths: [`thumbnails/${U}_9.jpg`] }]), `removed ${JSON.stringify(fake.removed)}`);
+  assert(fake.recorded.length === 1 && fake.recorded[0].failure === null, 'recorded');
 });
