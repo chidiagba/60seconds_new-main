@@ -74,9 +74,11 @@ Set confidence to how sure you are of your decision, from 0 to 1. Always answer 
 
 export const MODERATION_TOOL = {
   name: MODERATION_TOOL_NAME,
+  strict: true,
   description: 'Record whether the video is violent, political, religious, nude or sexual, hateful or shows drugs.',
   input_schema: {
     type: 'object',
+    additionalProperties: false,
     properties: {
       content_summary: { type: 'string', description: 'One neutral sentence describing what the video shows.' },
       violent: { type: 'boolean' },
@@ -128,7 +130,8 @@ export function buildModerationRequest(model: string, video: VideoForModeration,
     max_tokens: 600,
     system: MODERATION_SYSTEM_PROMPT,
     tools: [MODERATION_TOOL],
-    tool_choice: { type: 'tool', name: MODERATION_TOOL_NAME },
+    tool_choice: { type: 'auto' },
+    ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' }, output_config: { effort: 'medium' } } : {}),
     messages: [{ role: 'user', content }],
   };
 }

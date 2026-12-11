@@ -63,9 +63,11 @@ test('uploader text is fenced as data and cannot close the fence', () => {
   assert.match(text, /Hashtags: party/);
 });
 
-test('the request forces the decision tool and puts frames before the text', () => {
+test('the request uses compatible strict tool selection and puts frames before the text', () => {
   const request = m.buildModerationRequest('claude-sonnet-5-5', { title: 'Rooftop' }, [{ mediaType: 'image/jpeg', base64: 'AAAA' }]);
-  assert.equal(request.tool_choice.name, m.MODERATION_TOOL_NAME);
+  assert.equal(request.tool_choice.type, 'auto');
+  assert.equal(request.tools[0].strict, true);
+  assert.equal(request.tools[0].input_schema.additionalProperties, false);
   assert.equal(request.messages[0].content[0].type, 'image');
   assert.equal(request.messages[0].content.at(-1).type, 'text');
   const textOnly = m.buildModerationRequest('claude-sonnet-5-5', { title: 'Rooftop' }, []);

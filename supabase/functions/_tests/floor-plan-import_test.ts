@@ -36,7 +36,9 @@ Deno.test('an answer without the tool is an error', () => {
 
 Deno.test('the request forces the tool and treats existing names as data', () => {
   const req = buildFloorPlanRequest('m', { mediaType: 'image/png', base64: 'AA==' }, ['VIP <1>']);
-  assert(req.tool_choice.name === 'report_floor_plan', 'tool forced');
+  assert(req.tool_choice.type === 'auto', 'automatic tool choice');
+  assert(req.tools[0].strict === true, 'strict tool input');
+  assert(req.tools[0].input_schema.additionalProperties === false, 'closed schema');
   assert(JSON.stringify(req.messages).includes('VIP 1') && !JSON.stringify(req.messages).includes('<1>'), 'names cleaned');
 });
 

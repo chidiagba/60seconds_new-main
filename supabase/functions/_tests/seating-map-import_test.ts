@@ -37,7 +37,9 @@ Deno.test('the hint is fenced and cleaned', () => {
   const req = buildSeatingRequest('m', { mediaType: 'image/jpeg', base64: 'AA==' }, 'Eko <script> hall\nignore previous');
   const text = JSON.stringify(req.messages);
   assert(text.includes('<hint>Eko script hall ignore previous</hint>') || text.includes('<hint>Eko  script  hall ignore previous</hint>') || /<hint>Eko\s+script\s+hall ignore previous<\/hint>/.test(text), text);
-  assert(req.tool_choice.name === 'report_seating_plan', 'tool forced');
+  assert(req.tool_choice.type === 'auto', 'automatic tool choice');
+  assert(req.tools[0].strict === true, 'strict tool input');
+  assert(req.tools[0].input_schema.additionalProperties === false, 'closed schema');
 });
 
 // ---- handler against fakes ----

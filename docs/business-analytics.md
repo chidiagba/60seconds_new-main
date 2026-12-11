@@ -42,7 +42,7 @@ formula are neutralised.
 
 | File | Purpose |
 |---|---|
-| `supabase/migrations/20261209100000_business_analytics.sql` | `business_analytics()`, `business_sales_export()`, `content_views`, `record_content_view()`, `purge_old_content_views()`, helpers and indexes |
+| `supabase/migrations/20261210100000_business_analytics.sql` | `business_analytics()`, `business_sales_export()`, `content_views`, `record_content_view()`, `purge_old_content_views()`, helpers and indexes |
 | `app/business/analytics.tsx` | The screen (replaces the mock one) |
 | `features/analytics/charts.tsx`, `features/analytics/api.ts` | Charts; loading and CSV export |
 | `utils/business-analytics.ts` | Period, comparison, chart and CSV helpers |
