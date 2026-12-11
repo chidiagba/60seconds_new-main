@@ -10,11 +10,11 @@ test('email and menu processing retain their endpoint allowances and caller canc
  vm.runInNewContext(source, { exports, require: name => name === '@supabase/supabase-js' ? {createClient:()=>({})} : {}, process:{env:{EXPO_PUBLIC_SUPABASE_URL:'https://test.invalid',EXPO_PUBLIC_SUPABASE_ANON_KEY:'test'}}, AbortController,
   fetch: async (url, options) => {calls.push({url,options}); return {};},
   setTimeout: (fn, delay) => {timers.push(delay);return timers.length;}, clearTimeout: id => cleared.push(id), });
- for (const [path, delay] of [['rest/v1/events',15000],['functions/v1/send-otp',45000],['functions/v1/menu-scan',135000]]) {
+ for (const [path, delay] of [['rest/v1/events',15000],['functions/v1/send-otp',45000],['functions/v1/menu-scan',135000],['functions/v1/floor-plan-import',135000],['functions/v1/seating-map-import',135000]]) {
   await exports.fetchWithTimeout('https://test.invalid/'+path);
   assert.equal(timers.at(-1),delay);
  }
- assert.equal(cleared.length,3);
+ assert.equal(cleared.length,5);
  const controller = new AbortController(); controller.abort();
  await exports.fetchWithTimeout('https://test.invalid/rest/v1/events',{signal:controller.signal});
  assert.equal(calls.at(-1).options.signal.aborted,true);
