@@ -537,3 +537,7 @@ import_map = "./functions/email-analytics-report/deno.json"
 
 [functions.moderation-file-cleanup]
 verify_jwt = false
+
+[functions.floor-plan-import]
+enabled = true
+verify_jwt = true
