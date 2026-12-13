@@ -10,6 +10,7 @@ import {
   ScrollView,
   Platform,
   KeyboardAvoidingView,
+  Alert,
 } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -95,6 +96,11 @@ export default function EditProfileScreen() {
       return;
     }
 
+    if (location.trim().length < 2) {
+      Alert.alert('City required', 'Please enter your city or town.');
+      return;
+    }
+
     setIsLoading(true);
     try {
       // Prepare update data
@@ -102,7 +108,7 @@ export default function EditProfileScreen() {
         full_name: displayName,
         username: username,
         bio: bio,
-        location_city: location,
+        location_city: location.trim(),
         business_name: businessName,
         business_type: businessType,
         hashtags: hashtags.split(' ').filter(tag => tag.startsWith('#')).map(tag => tag.substring(1)),

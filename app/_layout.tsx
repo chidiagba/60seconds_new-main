@@ -48,6 +48,7 @@ import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from "expo-av";
 // import { AuthProvider, useAuth } from "@/lib/auth-provider"; // EMERGENCY: Disabled
 import { EmailVerificationGuard } from "@/components/EmailVerificationGuard";
 import MessageNotificationBridge from '@/components/chat/MessageNotificationBridge';
+import CityPrompt from '@/components/CityPrompt';
 import { PaystackProvider } from 'react-native-paystack-webview';
 import { settleExternalOrderPayment } from '@/lib/external-payment-settlement';
 
@@ -298,6 +299,7 @@ function AppContent() {
     <ActionSheetProvider>
       <>
                 <MessageNotificationBridge />
+                <CityPrompt />
                 <Stack
                   screenOptions={{
                     headerStyle: {
