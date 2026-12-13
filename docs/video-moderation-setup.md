@@ -252,3 +252,30 @@ https://platform.claude.com/docs/en/models/overview.
   when unsure, so a person decides; everything else is published without review.
 - **Without `ANTHROPIC_API_KEY` nothing is checked automatically**: every upload is held with
   `check_failed` until an admin releases it.
+
+## Pausing and resuming
+
+Automatic moderation is **paused** by migration `20261215100000_pause_video_moderation.sql`. While it's paused:
+- new and edited videos are published straight away;
+- `moderate-video` does not call the AI, and the cron sweep does nothing;
+- the app does not upload check frames.
+
+Videos that were waiting for a check were published when the migration ran. Flagged videos stay in `flagged_videos`, where you can release or remove them by hand.
+
+To release every flagged video at once:
+
+```sql
+update public.flagged_videos set status = 'released' where status = 'flagged';
+```
+
+To turn moderation back on, open the Table Editor, go to `app_feature_flags`, and set `video_moderation` → `enabled = true`. Or run:
+
+```sql
+update public.app_feature_flags set enabled = true, updated_at = now() where name = 'video_moderation';
+```
+
+Videos published during the pause are not checked afterwards. To have the backfill check them too, mark them as legacy:
+
+```sql
+update public.videos set moderation_status = 'legacy' where moderation_reason like 'Published without a check%';
+```

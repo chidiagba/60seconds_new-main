@@ -1,6 +1,8 @@
 -- Push notifications: who is notified, for what, in which words, and never twice.
 \set ON_ERROR_STOP on
 BEGIN;
+-- These checks cover moderation itself, so switch it on for this transaction (it ships paused).
+UPDATE public.app_feature_flags SET enabled = true WHERE name = 'video_moderation';
 SET LOCAL timezone = 'UTC';
 -- Payment verification and wallet ledger are covered by their own tests.
 ALTER TABLE public.orders DISABLE TRIGGER guard_verified_order_transition;

@@ -3,6 +3,7 @@ import { allowRequest } from '../_shared/rate-limit.ts';
 import { corsForRequest } from '../_shared/cors.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { currencyForCountry, resolveCurrencyFromCountry } from '../../../utils/country-currency.ts';
 
 
 
@@ -28,21 +29,16 @@ type SignupBody = {
   };
 };
 
-const resolveSignupCurrency = (profileData: SignupBody['profileData']): string => {
+/**
+ * The currency of the country chosen at sign-up. Older app versions sent USD for countries they
+ * did not know (Ghana, Côte d'Ivoire…), so the country wins whenever it is known.
+ */
+export const resolveSignupCurrency = (profileData: SignupBody['profileData']): string => {
+  const byName = resolveCurrencyFromCountry({ country: profileData?.country, fallbackCurrency: 'XXX' });
+  const fromCountry = currencyForCountry(profileData?.country_code) || (byName === 'XXX' ? null : byName);
+  if (fromCountry) return fromCountry;
   const explicitCurrency = String(profileData?.currency || '').trim().toUpperCase();
-  if (explicitCurrency) {
-    return explicitCurrency;
-  }
-
-  const countryCode = String(profileData?.country_code || '').trim().toUpperCase();
-  const country = String(profileData?.country || '').trim().toLowerCase();
-
-  // Keep explicit NGN default for Nigerian signups.
-  if (countryCode === 'NG' || country === 'nigeria') {
-    return 'NGN';
-  }
-
-  return 'USD';
+  return /^[A-Z]{3}$/.test(explicitCurrency) ? explicitCurrency : 'USD';
 };
 
 Deno.serve(async (req) => {

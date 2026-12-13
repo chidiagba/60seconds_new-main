@@ -1,6 +1,8 @@
 -- Video moderation: visibility, tamper protection, queue and admin decisions.
 \set ON_ERROR_STOP on
 BEGIN;
+-- These checks cover moderation itself, so switch it on for this transaction (it ships paused).
+UPDATE public.app_feature_flags SET enabled = true WHERE name = 'video_moderation';
 -- Supabase grants app users storage writes; RLS policies decide what is allowed.
 GRANT INSERT, SELECT ON storage.objects TO authenticated;
 INSERT INTO auth.users(id,email) VALUES
