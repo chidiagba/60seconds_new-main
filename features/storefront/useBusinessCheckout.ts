@@ -7,7 +7,8 @@ import { uuid } from 'expo-modules-core';
 import { supabase } from '@/lib/supabase';
 import { validWebAttempt, webPaymentOptions, type WebBuyerRegion, type WebMethod } from '@/utils/web-payment-methods';
 
-export type CheckoutKind = 'menu' | 'venue';
+export type CheckoutKind = 'menu' | 'venue' | 'tab';
+export type BillPayment = { tabId: string; token: string; tip: number; tableId: string };
 export type PaymentState = 'reserved' | 'paid' | 'released' | null;
 export type VenueBooking = { tableId: string; startsAt: string; partySize: number; name: string; note?: string | null };
 
@@ -79,7 +80,7 @@ export function useBusinessCheckout(businessId: string, returnAttempt?: string) 
   };
 
   /** Starts a purchase; quantities or the booking are validated again on the server. */
-  const start = async (checkoutKind: CheckoutKind, email: string, payload: { items?: { id: string; quantity: number }[]; booking?: VenueBooking }, currency: string) => {
+  const start = async (checkoutKind: CheckoutKind, email: string, payload: { items?: { id: string; quantity: number }[]; booking?: VenueBooking; bill?: BillPayment }, currency: string) => {
     if (busyRef.current || (attemptKey && paymentState === 'reserved')) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address for your receipt.'); return; }
     const options = webPaymentOptions(buyerRegion, currency);
