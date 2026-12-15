@@ -45,4 +45,11 @@ Native build results:
 - Checksums, metadata and verification logs: build/releases/124/.
 - Currency exception audit: the Swiss account has USD 18 and three historical
   transactions; the 117 country-less profiles also have no country name.
-The new browser dine-in routes require a separate web publication.
+Website publication completed on Bluehost on 2026-12-15:
+- Live site: https://events.60secondsapp.io (release 124).
+- Dine-in table and kitchen pages are published.
+- All 48 public asset SHA-256 hashes match the local export.
+- Root, kitchen, table, business and event routes serve the new entry page.
+- Chrome confirmed kitchen link validation and unavailable-table handling.
+- Existing routing configuration and older hashed assets were preserved.
+- Publication details: docs/web-release-124-2026-12-15.md.
