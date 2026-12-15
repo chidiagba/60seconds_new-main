@@ -93,6 +93,9 @@ export default function BusinessQrScreen() {
       <TouchableOpacity accessibilityRole="button" style={styles.secondary} onPress={() => router.push('/business/menu' as any)}>
         <Text style={styles.secondaryText}>Edit my menu</Text>
       </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" style={styles.secondary} onPress={() => router.push('/business/dine' as any)}>
+        <Text style={styles.secondaryText}>Table QR codes & dine-in orders</Text>
+      </TouchableOpacity>
 
       <View style={styles.tips}>
         <Text style={styles.tipTitle}>What guests will see</Text>

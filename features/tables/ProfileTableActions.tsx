@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CalendarDays, ChevronRight, LayoutGrid } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, ClipboardList, LayoutGrid } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/lib/auth';
 import Colors from '@/constants/colors';
@@ -12,7 +12,7 @@ export function ProfileTableActions() {
   const router = useRouter();
   const { user, profile } = useAuth();
   if (!user) return null;
-  const links = [{ title: 'My reservations', path: 'mine', icon: CalendarDays }, ...(profile?.user_type === 'business' ? [{ title: 'Manage tables & availability', path: 'manage', icon: LayoutGrid }, { title: 'Table reservations', path: 'inbox', icon: CalendarDays }, { title: 'Book a table', path: 'venue', icon: CalendarDays }, { title: 'Seating plans (stadiums, halls)', path: '/seating', icon: LayoutGrid }] : [])];
+  const links = [{ title: 'My reservations', path: 'mine', icon: CalendarDays }, ...(profile?.user_type === 'business' ? [{ title: 'Manage tables & availability', path: 'manage', icon: LayoutGrid }, { title: 'Table reservations', path: 'inbox', icon: CalendarDays }, { title: 'Book a table', path: 'venue', icon: CalendarDays }, { title: 'Dine-in orders', path: '/business/dine', icon: ClipboardList }, { title: 'Seating plans (stadiums, halls)', path: '/seating', icon: LayoutGrid }] : [])];
   return (
     <View style={styles.container}>
       <View style={styles.card}>

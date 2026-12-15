@@ -129,6 +129,10 @@ export default function MessageNotificationBridge() {
         router.push({ pathname: '/profile', params: { userId: String(data.userId) } });
         return;
       }
+      if (data.kind === 'dine') {
+        router.push('/business/dine');
+        return;
+      }
       if (data.kind === 'sale' && data.orderId) {
         router.push({ pathname: '/order/[id]', params: { id: String(data.orderId), role: 'business' } });
         return;

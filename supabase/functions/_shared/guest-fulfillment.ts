@@ -23,6 +23,9 @@ export async function fulfillGuestSession(session: {id:string;metadata?:Record<s
     const { data: checkout } = await db.from('guest_checkouts').select('state,email_sent_at,tracking_code').eq('order_id',id).single();
     if (checkout?.state !== 'paid') throw new Error('Order not fulfilled');
     if (checkout.email_sent_at) return new Response('Already delivered');
+    // A dine-in bill: everything was served at the table, so the guest gets an itemised receipt, no QR codes.
+    const isBill = Array.isArray(order.items) && order.items.length > 0 && order.items.every((i: any) => i?.type === 'tab_item' || i?.type === 'tip');
+    if (isBill) return await sendBillEmail(db, id, order, checkout.tracking_code);
     const pdfTickets = await loadGuestTicketPages(db,order);
     const allReceipts = pdfTickets;
     const pdf = await createGuestTicketPdf(pdfTickets,String(order.order_number),Deno.env.get('SUPABASE_URL')!,checkout.tracking_code);
@@ -76,4 +79,43 @@ export async function fulfillGuestSession(session: {id:string;metadata?:Record<s
   } catch(error) {
     if(deliveryRejected) await db.from('guest_checkouts').update({email_sending_at:null}).eq('order_id',id).is('email_sent_at',null);
     console.error('Guest fulfillment failed',error); return new Response('Retry fulfillment',{status:500}); }
+}
+
+
+/** Itemised receipt for a dine-in bill paid at the end of the visit. */
+export function billEmail(order: { order_number: string; currency: string; total_amount: number; items: any[]; notes?: string | null }) {
+  const digits = currencyDigits(order.currency);
+  const money = (n: number) => `${Number(n).toFixed(digits)} ${order.currency}`;
+  const rows = order.items.map((i: any) => `<tr><td>${escape(i.quantity)} × ${escape(i.name)}</td><td style="text-align:right">${escape(money(Number(i.price) * Number(i.quantity)))}</td></tr>`).join('');
+  const where = order.notes ? `<p>${escape(order.notes)}</p>` : '';
+  const html = `<h1>Thank you for your visit</h1>${where}<p>Receipt ${escape(order.order_number)}</p><table cellpadding="6">${rows}<tr><td><strong>Total paid</strong></td><td style="text-align:right"><strong>${escape(money(order.total_amount))}</strong></td></tr></table><p>Prices include a 4% service fee.</p>`;
+  const text = `Thank you for your visit. Receipt ${order.order_number}. ` + order.items.map((i: any) => `${i.quantity} x ${i.name}: ${money(Number(i.price) * Number(i.quantity))}`).join('; ') + `. Total paid: ${money(order.total_amount)}.`;
+  return { subject: `Your receipt ${order.order_number}`, html, text };
+}
+
+async function sendBillEmail(db: any, id: string, order: any, trackingCode: string | null): Promise<Response> {
+  const { subject, html, text } = billEmail(order);
+  const sender = Deno.env.get('POSTMARK_FROM_EMAIL') || 'support@60secondsapp.io';
+  const { data: claimed, error: claimError } = await db.rpc('claim_guest_email', { p_order: id });
+  if (claimError) throw claimError;
+  if (!claimed) return new Response('Delivery already claimed');
+  const footer = trackingCode ? `<p>Tracking code: <strong>${escape(trackingCode)}</strong></p>` : '';
+  const response = Deno.env.get('GUEST_EMAIL_PROVIDER') === 'sendgrid'
+    ? await fetch('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SENDGRID_API_KEY')}` },
+        body: JSON.stringify({ personalizations: [{ to: [{ email: order.guest_email }] }], from: { email: sender }, subject,
+          content: [{ type: 'text/plain', value: text }, { type: 'text/html', value: html + footer }] }),
+      })
+    : await fetch('https://api.postmarkapp.com/email', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Postmark-Server-Token': Deno.env.get('POSTMARK_API_KEY')! },
+        body: JSON.stringify({ From: sender, To: order.guest_email, Subject: subject, HtmlBody: html + footer, TextBody: text }),
+      });
+  if (!response.ok) {
+    // Same rule as ticket emails: a rejected message frees the claim so a later retry can send it.
+    if (response.status < 500) await db.from('guest_checkouts').update({ email_sending_at: null }).eq('order_id', id).is('email_sent_at', null);
+    throw new Error(`Bill email failed (${response.status})`);
+  }
+  const { error } = await db.from('guest_checkouts').update({ email_sent_at: new Date().toISOString() }).eq('order_id', id);
+  if (error) throw error;
+  return new Response('OK');
 }
