@@ -147,6 +147,10 @@ Deno.serve(async req => {
     if (owned.moderation_status !== 'pending') return reply({ status: owned.moderation_status });
   }
 
+  // Paused from the dashboard (app_feature_flags.video_moderation): no AI calls at all.
+  const { data: enabled, error: flagError } = await db.rpc('video_moderation_enabled');
+  if (!flagError && enabled === false) return reply(videoId ? { status: 'approved', paused: true } : { checked: 0, paused: true });
+
   // Without an API key the worker routes new uploads to manual review.
   if (isWorker && input.includeLegacy === true && !Deno.env.get('ANTHROPIC_API_KEY')) return reply({ error: 'Legacy backfill requires configured automated moderation' }, 409);
 

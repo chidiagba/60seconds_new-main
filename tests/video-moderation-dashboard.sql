@@ -1,6 +1,8 @@
 -- Reviewing flagged videos in the Supabase Table Editor: watch link, approve, reject, file clean-up.
 \set ON_ERROR_STOP on
 BEGIN;
+-- These checks cover moderation itself, so switch it on for this transaction (it ships paused).
+UPDATE public.app_feature_flags SET enabled = true WHERE name = 'video_moderation';
 INSERT INTO auth.users(id,email) VALUES
   ('0000000c-0000-0000-0000-000000000001','uploader-r@example.test'),
   ('0000000c-0000-0000-0000-000000000002','viewer-r@example.test');

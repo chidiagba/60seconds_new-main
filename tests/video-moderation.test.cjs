@@ -109,7 +109,7 @@ test('with a key, a video without frames is checked from its text and published 
   const sent = [];
   const video = { id: '00000000-0000-0000-0000-000000000002', moderation_claimed_at: '2026-12-11T12:00:00Z', title: 'Amapiano Friday', hashtags: ['gospel', 'afrobeats'], thumbnail_url: null };
   const db = {
-    rpc: async (name, input) => { calls.push({ name, input }); return { data: name === 'claim_videos_for_moderation' ? [video] : (input.approved ? 'approved' : 'flagged'), error: null }; },
+    rpc: async (name, input) => { calls.push({ name, input }); return { data: name === 'claim_videos_for_moderation' ? [video] : (input?.approved ? 'approved' : 'flagged'), error: null }; },
     storage: { from: () => ({ list: async () => ({ data: [], error: null }), remove: async () => ({}) }) },
   };
   const code = ts.transpileModule(fs.readFileSync('supabase/functions/moderate-video/index.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -132,4 +132,22 @@ test('with a key, a video without frames is checked from its text and published 
   const decision = calls.find(call => call.name === 'record_video_moderation').input;
   assert.equal(decision.approved, true);
   assert.equal(decision.frame_count, 0);
+});
+
+test('while moderation is paused the function claims nothing and calls no AI', async () => {
+  let handler;
+  const calls = [];
+  const db = { rpc: async name => { calls.push(name); return { data: name === 'video_moderation_enabled' ? false : [], error: null }; } };
+  const code = ts.transpileModule(fs.readFileSync('supabase/functions/moderate-video/index.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(code, {
+    exports: {}, Response, Request, URL, AbortSignal, console,
+    Deno: { serve: value => { handler = value; }, env: { get: name => ({ ANTHROPIC_API_KEY: 'key' })[name] } },
+    fetch: () => { throw new Error('Must not call the AI while paused'); },
+    require: name => name.includes('cors') ? { corsForRequest: () => ({}) }
+      : name.includes('service-client') ? { createServiceClient: () => db }
+      : name.includes('worker-auth') ? { workerAuthorized: async () => true } : m,
+  });
+  const sweep = await handler(new Request('https://example.test/moderate-video', { method: 'POST', body: JSON.stringify({ includeLegacy: true }) }));
+  assert.deepEqual(await sweep.json(), { checked: 0, paused: true });
+  assert.deepEqual(calls, ['video_moderation_enabled']);
 });

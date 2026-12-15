@@ -26,6 +26,13 @@ export async function submitVideoForModeration(input: {
   localUri: string;
   durationMs?: number | null;
 }): Promise<ModerationStatus> {
+  // While moderation is paused nothing is checked, so do not upload frames.
+  try {
+    const { data: enabled, error } = await supabase.rpc('video_moderation_enabled');
+    if (!error && enabled === false) return 'approved';
+  } catch {
+    // Unknown: carry on; the server decides anyway.
+  }
   let uploaded = 0;
   for (const [index, time] of moderationFrameTimes(input.durationMs).entries()) {
     try {

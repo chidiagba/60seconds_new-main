@@ -11,6 +11,7 @@ import { formatMoney } from '@/utils/business-storefront';
 import { planMenuImport, priceOf, type ImportRow, type MenuKind } from '@/utils/menu-import';
 import { pickMenuPhotos, scanMenuPhotos } from '@/features/menu-import/scan';
 import MenuImportReview from '@/features/menu-import/MenuImportReview';
+import { resolveCurrencyFromCountry } from '@/utils/country-currency';
 
 type MenuItem = {
   id: string; name: string; description: string | null; price: number; currency: string | null; type: MenuKind;
@@ -37,8 +38,10 @@ export default function BusinessMenuScreen() {
     if (!user) return;
     setLoading(true);
     // The checkout prices menu items in the profile's currency, so the editor uses the same one.
-    const { data: owner } = await supabase.from('profiles').select('currency').eq('id', user.id).maybeSingle();
-    if (owner?.currency) setCurrency(String(owner.currency).trim().toUpperCase() || 'USD');
+    const { data: owner } = await supabase.from('profiles').select('currency,country_code,country').eq('id', user.id).maybeSingle();
+    // The profile currency comes from the country chosen at sign-up; the country is the fallback.
+    setCurrency(String(owner?.currency || '').trim().toUpperCase()
+      || resolveCurrencyFromCountry({ countryCode: owner?.country_code, country: owner?.country, fallbackCurrency: 'USD' }));
     const { data, error } = await supabase.from('products')
       .select('id,name,description,price,currency,type,available_quantity,sold_quantity,is_active,menu_section,menu_position')
       .eq('business_id', user.id).is('event_id', null)
