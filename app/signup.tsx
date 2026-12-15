@@ -244,6 +244,11 @@ export default function SignUpScreen() {
       return;
     }
 
+    if (locationCity.trim().length < 2) {
+      setError("Please enter your city or town");
+      return;
+    }
+
     if (accountType === "business" && (!normalizedBusinessName || !businessType)) {
       setError("Please fill in all required business information");
       return;
@@ -601,10 +606,11 @@ export default function SignUpScreen() {
               </View>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.label}>City / town (optional)</Text>
+                <Text style={styles.label}>City / town</Text>
                 <View style={styles.inputWrapper}>
                   <TextInput style={styles.input} placeholder="Enter your city or town" placeholderTextColor={Colors.dark.subtext}
-                    value={locationCity} onChangeText={setLocationCity} maxLength={120} autoCapitalize="words" />
+                    value={locationCity} onChangeText={setLocationCity} maxLength={120} autoCapitalize="words"
+                    textContentType="addressCity" autoComplete="postal-address-locality" accessibilityLabel="City or town (required)" />
                 </View>
                 <Text style={styles.helperText}>Your selected country and entered city are saved to your profile. GPS access is not required.</Text>
               </View>
