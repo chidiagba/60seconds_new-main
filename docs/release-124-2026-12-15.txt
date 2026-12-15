@@ -26,5 +26,23 @@ Existing linked Supabase deployment:
   guest-checkout-webhook and guest-checkout-reconcile.
 - Final migration dry run reports the remote database is up to date.
 
-Build and upload results are pending and will be appended after verification.
+Native build results:
+- iOS Release archive succeeded: build/60Seconds-124.xcarchive.
+- App Store IPA exported and verified: bundle app.sixtyseconds.nightlife,
+  version 124.0.0, build 124, team FPD42ZSUD7, distribution provisioning,
+  deep/strict code signatures, country mappings and dine-in code included.
+- IPA: build/releases/124/60seconds-124.0.0-124-app-store.ipa.
+- Apple accepted the upload; signed-in Chrome App Store Connect confirms
+  Version 124.0.0, Build 124, status Processing.
+- Existing vendor-framework dSYM warnings remain; upload succeeded.
+- Android assembleRelease and bundleRelease succeeded, including release lint.
+- Both artifacts use the previous release certificate (SHA-256
+  2d1b0b44a262d366bac914f71acc658ddadf4f86a9e3db92e18a8a0003c4bc21).
+- APK version 124.0.0/code 124, bundled country mappings/dine-in code verified;
+  APK and AAB signatures and 16 KB ELF/ZIP alignment checks passed.
+- APK: build/releases/124/60seconds-124.0.0-124-release.apk.
+- AAB: build/releases/124/60seconds-124.0.0-124-release.aab.
+- Checksums, metadata and verification logs: build/releases/124/.
+- Currency exception audit: the Swiss account has USD 18 and three historical
+  transactions; the 117 country-less profiles also have no country name.
 The new browser dine-in routes require a separate web publication.
