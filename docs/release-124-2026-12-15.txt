@@ -1,0 +1,30 @@
+Release 124.0.0 (124) — 15 December 2026
+
+Merged locally, in dependency order:
+- PR #9: country-based currency defaults and moderation pause.
+- PR #10: signup country/city synchronization and required city prompt.
+- PR #11: dine-in tabs, rounds, kitchen screens and bill settlement.
+
+Currency behavior:
+- Signup country determines currency: Nigeria NGN, United States USD, Switzerland CHF.
+- App/server/database share country mappings; missing offer currencies inherit
+  the business or event currency.
+- Added an executable upgrade regression for existing accounts and USD funds.
+
+Validation:
+- 344 JavaScript tests passed; TypeScript, lint and source secret scan passed.
+- All migrations rebuilt and the complete PostgreSQL regression suite passed,
+  including the added existing-account currency upgrade test.
+
+Existing linked Supabase deployment:
+- Applied 20261215100000, 20261215105000, 20261215110000 and 20261216100000.
+- Filled signup country/city data on 1,176 profiles.
+- Repaired currency on 1,479 accounts, including 1,374 Nigerian accounts.
+- One Swiss account retained USD because of funds/history and requires review.
+- 117 profiles lack a recorded country; their currency cannot be inferred safely.
+- Deployed create-signup-user, moderate-video, business-storefront,
+  guest-checkout-webhook and guest-checkout-reconcile.
+- Final migration dry run reports the remote database is up to date.
+
+Build and upload results are pending and will be appended after verification.
+The new browser dine-in routes require a separate web publication.
