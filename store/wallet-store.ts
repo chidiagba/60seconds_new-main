@@ -9,6 +9,7 @@ import { useAuthStore } from './auth-store';
 import { CurrencyCode, DEFAULT_CURRENCY, isSupportedCurrencyCode, normalizeCurrencyCode } from '@/constants/currencies';
 import { resolveCurrencyFromCountry } from '@/utils/country-currency';
 import { settleExternalOrderPayment } from '@/lib/external-payment-settlement';
+import { functionErrorMessage } from '@/utils/function-error';
 
 type BusinessBankAccountRow = {
   id: string;
@@ -503,7 +504,7 @@ const verifyBankAccountWithStripe = async (payload: {
     return {
       verified: false,
       verificationStatus: 'failed',
-      verificationReason: error.message || 'Stripe verification request failed.',
+      verificationReason: await functionErrorMessage(error, data, 'Stripe verification request failed.'),
       stripeExternalAccountId: payload.stripeExternalAccountId || null,
     };
   }
@@ -547,7 +548,7 @@ const verifyBusinessBankAccountWithPaystack = async (payload: {
     return {
       verified: false,
       verificationStatus: 'failed',
-      verificationReason: error.message || 'Paystack verification request failed.',
+      verificationReason: await functionErrorMessage(error, data, 'Paystack verification request failed.'),
       paystackRecipientCode: payload.paystackRecipientCode || null,
       paystackSubaccountCode: payload.paystackSubaccountCode || null,
       bankCode: payload.bankCode || null,
@@ -1496,7 +1497,8 @@ export const useWalletStore = create<WalletState>()(
           if(!user?.isBusinessAccount) throw new Error('Business account required');
           const provider=bankAccount.payoutProvider||'stripe';
           const {data,error}=await supabase.functions.invoke(`${provider}-verify-business-bank-account`,{body:{...bankAccount,currency:bankAccount.currency||get().selectedCurrency}});
-          if(error || data?.verificationStatus==='failed') throw new Error(data?.verificationReason||'Bank verification failed');
+          // Show the reason the server gave (wrong account number, bank not found…), not a generic failure.
+          if(error || data?.verificationStatus==='failed') throw new Error(await functionErrorMessage(error,data,'Bank verification failed. Check the details and try again.'));
           const {data:row,error:readError}=await supabase.from('business_bank_accounts').select('*').eq('user_id',user.id).single();
           if(readError) throw readError;
           set({businessBankAccount:mapBusinessBankAccountRow(row as BusinessBankAccountRow),isLoading:false});

@@ -1,4 +1,5 @@
 import {paymentHttpStatus} from '../_shared/payment-http.ts';
+import { matchBankCode } from '../_shared/paystack-banks.ts';
 // @ts-nocheck
 import { corsForRequest } from '../_shared/cors.ts';
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
@@ -61,12 +62,8 @@ const resolveBankCode = async (bankName: string, providedBankCode?: string) => {
   const explicit = String(providedBankCode || '').trim();
   if (explicit) return explicit;
 
-  const name = normalize(bankName);
-  if (!name) return '';
-
-  const catalog = await fetchBankCatalog();
-  const matched = catalog.find((entry) => normalize(entry.name) === name) || catalog.find((entry) => normalize(entry.name).includes(name));
-  return matched?.code || '';
+  if (!normalize(bankName)) return '';
+  return matchBankCode(await fetchBankCatalog(), bankName);
 };
 
 const createRecipient = async (payload: { name: string; accountNumber: string; bankCode: string; currency: string }) => {
@@ -195,7 +192,8 @@ const resolveAccount = async (bankCode: string, accountNumber: string) => {
 
   const body = await response.json();
   if (!response.ok || !body?.status) {
-    throw new Error(body?.message || 'Failed to resolve bank account');
+    const mode = paystackMode === 'test' ? ' (Paystack is in test mode on the server, which only resolves test accounts.)' : '';
+    throw new Error(`Paystack could not find this account number at this bank. Check both and try again.${mode}`);
   }
 
   return body.data;
@@ -315,18 +313,23 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (!/^\d{10}$/.test(accountNumber)) {
+      const body = { verified: false, verificationStatus: 'failed', verificationReason: 'Nigerian account numbers have exactly 10 digits. Check the account number.' };
+      return new Response(JSON.stringify(body), { status: paymentHttpStatus(body), headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     const bankCode = await resolveBankCode(bankName, payload?.bankCode);
     if (!bankCode) {
       return new Response(
         JSON.stringify({
           verified: false,
           verificationStatus: 'failed',
-          verificationReason: `Unable to resolve a Paystack bank code for ${bankName}.`,
+          verificationReason: `We could not find "${bankName}" in Paystack's bank list. Choose your bank from the list.`,
         }),
         { status: paymentHttpStatus({
           verified: false,
           verificationStatus: 'failed',
-          verificationReason: `Unable to resolve a Paystack bank code for ${bankName}.`,
+          verificationReason: `We could not find "${bankName}" in Paystack's bank list. Choose your bank from the list.`,
         }), headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

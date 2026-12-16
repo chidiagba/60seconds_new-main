@@ -104,6 +104,9 @@ Deno.serve(async (req) => {
         organizerMetadata.paystackSubaccountCode
       );
     }
+    // A voucher can cover the business's whole price: then the payment is only the platform fee,
+    // so it is not split to the business.
+    if (subtotal <= 0) subaccount = null;
     const { error: paymentError } = await admin.from("payments").upsert({
       order_id: order.id, user_id: authData.user.id, organizer_id: organizerId, payment_provider: "paystack",
       provider_reference: reference, gateway_reference: reference, amount: total, currency, status: "pending",
