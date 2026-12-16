@@ -92,13 +92,14 @@ export function CheckoutStatus({ checkout }: { checkout: Checkout }) {
       {!!checkout.notice && <Text style={[st.muted, { color: checkout.paymentState === 'paid' ? colors.ok : colors.muted }]}>{checkout.notice}</Text>}
       {checkout.paymentState === 'paid' && checkout.kind === 'menu' && <Text style={st.muted}>Show the QR code from your email at the bar or counter to collect your order.</Text>}
       {checkout.paymentState === 'paid' && checkout.kind === 'venue' && <Text style={st.muted}>Your table is confirmed. Show the QR code from your email when you arrive.</Text>}
+      {checkout.paymentState === 'paid' && checkout.kind === 'tab' && <Text style={st.muted}>Your bill is paid. Thank you! An itemised receipt is on its way to your email.</Text>}
       {!!checkout.trackingCode && <Text selectable style={[st.muted, { color: '#ddd' }]}>Tracking code: {checkout.trackingCode}</Text>}
       {checkout.pending && !!checkout.resumeUrl && (
         <TouchableOpacity style={st.button} disabled={checkout.busy} onPress={() => void checkout.resume()}><Text style={st.buttonText}>Resume payment</Text></TouchableOpacity>
       )}
       <TouchableOpacity style={st.secondary} disabled={checkout.busy} onPress={() => void checkout.checkStatus()}><Text style={{ color: '#fff' }}>Check payment status</Text></TouchableOpacity>
       <TouchableOpacity style={st.secondary} onPress={() => router.push('/guest-order')}><Text style={{ color: '#fff' }}>Find my order / download receipt</Text></TouchableOpacity>
-      {(checkout.paymentState === 'paid' || checkout.paymentState === 'released') && (
+      {(checkout.paymentState === 'paid' || checkout.paymentState === 'released') && checkout.kind !== 'tab' && (
         <TouchableOpacity style={st.secondary} onPress={checkout.reset}><Text style={{ color: '#fff' }}>Buy something else</Text></TouchableOpacity>
       )}
     </View>

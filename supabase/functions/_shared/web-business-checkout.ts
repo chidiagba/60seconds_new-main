@@ -15,11 +15,12 @@ const safeUrl = (url: unknown) => typeof url === 'string' && /^https:\/\/checkou
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) => ({ status, body: { error, ...extra } });
 
 type Booking = { tableId: string; startsAt: string; partySize: number; name: string; note: string | null };
+type Bill = { tabId: string; token: string; tip: number };
 
 /** Validates the browser's request before anything is reserved. */
 export function parseBusinessCheckout(input: any) {
   if (!UUID.test(input?.businessId || '')) throw new Error('Business unavailable.');
-  if (input.kind !== 'menu' && input.kind !== 'venue') throw new Error('Choose what to buy.');
+  if (input.kind !== 'menu' && input.kind !== 'venue' && input.kind !== 'tab') throw new Error('Choose what to buy.');
   if (!validWebAttempt(input.requestKey)) throw new Error('Invalid checkout attempt.');
   if (typeof input.email !== 'string' || input.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) {
     throw new Error('Enter a valid email address.');
@@ -27,7 +28,16 @@ export function parseBusinessCheckout(input: any) {
   if (input.kind === 'menu') {
     const items = webCheckoutItems(input.items || [], 30);
     if (!items.length) throw new Error('Add something from the menu first.');
-    return { businessId: input.businessId.toLowerCase(), kind: 'menu' as const, email: input.email.trim(), items, booking: null };
+    return { businessId: input.businessId.toLowerCase(), kind: 'menu' as const, email: input.email.trim(), items, booking: null as Booking | Bill | null };
+  }
+  if (input.kind === 'tab') {
+    const bill = input.bill || {};
+    if (!UUID.test(bill.tabId || '')) throw new Error('This bill is unavailable.');
+    if (typeof bill.token !== 'string' || !/^[0-9a-f]{64}$/.test(bill.token)) throw new Error('Scan the table QR again to pay.');
+    const tip = Number(bill.tip ?? 0);
+    if (!Number.isFinite(tip) || tip < 0 || tip > 100_000_000) throw new Error('Enter a valid tip.');
+    return { businessId: input.businessId.toLowerCase(), kind: 'tab' as const, email: input.email.trim(), items: [],
+      booking: { tabId: bill.tabId.toLowerCase(), token: bill.token, tip } as Booking | Bill | null, tableId: UUID.test(bill.tableId || '') ? bill.tableId.toLowerCase() : null };
   }
   const b = input.booking || {};
   if (!UUID.test(b.tableId || '')) throw new Error('Choose a table.');
@@ -39,13 +49,19 @@ export function parseBusinessCheckout(input: any) {
     tableId: b.tableId.toLowerCase(), startsAt: new Date(b.startsAt).toISOString(), partySize: b.partySize,
     name: b.name.trim(), note: typeof b.note === 'string' && b.note.trim() ? b.note.trim() : null,
   };
-  return { businessId: input.businessId.toLowerCase(), kind: 'venue' as const, email: input.email.trim(), items: [], booking };
+  return { businessId: input.businessId.toLowerCase(), kind: 'venue' as const, email: input.email.trim(), items: [], booking: booking as Booking | Bill | null };
 }
 
 /** The currency the order will use, so the payment method can be checked before reserving. */
 async function expectedCurrency(db: any, request: ReturnType<typeof parseBusinessCheckout>): Promise<string> {
+  if (request.kind === 'tab') {
+    const { data, error } = await db.from('dine_tabs').select('currency,business_id').eq('id', (request.booking as Bill).tabId).maybeSingle();
+    if (error) throw error;
+    if (!data || data.business_id !== request.businessId) throw new Error('This bill is unavailable.');
+    return String(data.currency).toUpperCase();
+  }
   if (request.kind === 'venue') {
-    const { data, error } = await db.from('venue_tables').select('currency,venue_id').eq('id', request.booking!.tableId).eq('is_active', true).maybeSingle();
+    const { data, error } = await db.from('venue_tables').select('currency,venue_id').eq('id', (request.booking as Booking).tableId).eq('is_active', true).maybeSingle();
     if (error) throw error;
     if (!data || data.venue_id !== request.businessId) throw new Error('This table is unavailable.');
     return String(data.currency).toUpperCase();
@@ -83,7 +99,7 @@ export async function createBusinessCheckout(db: any, input: any) {
   if (reserveError || !attempt?.order) {
     const message = String(reserveError?.message || '');
     // Reservation errors raised on purpose are safe and useful to show.
-    const known = /(unavailable|insufficient stock|just booked|booking dates|guest count|valid email|name|currencies|different details)/i.test(message);
+    const known = /(unavailable|insufficient stock|just booked|booking dates|guest count|valid email|name|currencies|different details|tab|bill|tip|payment for this bill|nothing to pay|scan the table)/i.test(message);
     const existing = await db.from('web_checkout_attempts').select('order_id').eq('request_key', input.requestKey).maybeSingle();
     return fail(409, known ? message : 'Checkout could not be reserved. Check your basket and try again.',
       !existing.error && !existing.data ? { reserved: false } : {});
@@ -98,7 +114,11 @@ export async function createBusinessCheckout(db: any, input: any) {
   const order = attempt.order;
   // Fail closed if the database quote differs from the allowed payment currency.
   webPaymentRoute(input.buyerRegion, order.currency, route.id);
-  const returnPath = `/b/${request.businessId}?attempt=${encodeURIComponent(input.requestKey)}`;
+  // A bill returns to its table page; other purchases to the business page.
+  const tableId = request.kind === 'tab' ? (request as { tableId?: string | null }).tableId : null;
+  const returnPath = tableId
+    ? `/t/${tableId}?attempt=${encodeURIComponent(input.requestKey)}`
+    : `/b/${request.businessId}?attempt=${encodeURIComponent(input.requestKey)}`;
   let result: { url: string; provider: string };
   if (route.provider === 'paystack') {
     result = await initializeGuestPaystack(db, order, returnPath, route.channel);

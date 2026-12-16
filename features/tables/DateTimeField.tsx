@@ -12,7 +12,7 @@ export default function DateTimeField({ label, value, onChange }: { label: strin
   const scroller = React.useRef<ScrollView>(null);
   const selectedIndex = current ? current.getHours() * 2 + (current.getMinutes() >= 30 ? 1 : 0) : 36;
   return <View>
-    <BookingDateInput label={label} value={current ?? undefined} minimumDate={new Date(2020, 0, 1)}
+    <BookingDateInput label={label} value={current ?? undefined} minimumDate={current && current < new Date() ? current : new Date()}
       onChange={d => set(d, current?.getHours() ?? 18, current ? (current.getMinutes() >= 30 ? 30 : 0) : 0)} />
     {current && <>
       <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}

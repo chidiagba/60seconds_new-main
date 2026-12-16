@@ -25,7 +25,8 @@ Deno.serve(async req=>{
   const ephemeral=await stripe.ephemeralKeys.create({customer:customer.id},{apiVersion:'2023-10-16'});
   const params:any={amount:toMinorUnits(Number(order.total_amount),order.currency),currency:order.currency.toLowerCase(),customer:customer.id,automatic_payment_methods:{enabled:true},metadata:{checkoutOrderId:order.id,buyerId:auth.user.id,ownerId:order.business_id}};
   if(body.paymentMethod==='card'){delete params.automatic_payment_methods;params.payment_method_types=['card'];}
-  if(owner?.stripe_connected_account_id){params.transfer_data={destination:owner.stripe_connected_account_id};params.application_fee_amount=toMinorUnits(Number(order.platform_fee),order.currency);}
+  // A voucher can cover the business's whole price; then the payment is only the platform fee and is not transferred.
+  if(owner?.stripe_connected_account_id && Number(order.total_amount)>Number(order.platform_fee)){params.transfer_data={destination:owner.stripe_connected_account_id};params.application_fee_amount=toMinorUnits(Number(order.platform_fee),order.currency);}
   const intent=order.payment_reference?.startsWith('pi_')
    ? await stripe.paymentIntents.retrieve(order.payment_reference)
    : await stripe.paymentIntents.create(params,{idempotencyKey:`checkout-intent-${order.id}`});
