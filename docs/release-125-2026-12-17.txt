@@ -4,7 +4,10 @@ Started 16 December; completed native upload 17 December (Asia/Karachi).
 Source:
 - Integrated PR #12 locally, then PR #13, on top of the previous release.
 - Expo, Android and iOS version fields are 125.0.0 (125).
-- Remote publication of release commits is in progress.
+- Release source and fixes published to main as 314791f9.
+- GitHub confirms PR #12 merged before #13; existing stacked base branches retained.
+- GitHub CI passed all four jobs: validate, secrets, database and edge-types.
+- CI: https://github.com/chidiagba/60seconds_new-main/actions/runs/49883392712
 
 Release fixes found during verification:
 - The existing voucher SQL test failed with "Platform fee not recorded" because
@@ -61,7 +64,9 @@ Stripe test-mode verification:
 - Hosted onboarding page remains blank/loading in Chrome. Bank submission, verified
   state, dashboard access and full app-to-webhook synchronization are not yet verified.
 - Do not notify existing Stripe businesses until the one-business end-to-end test passes.
-- Publish the updated web app so /stripe-onboarding serves the new return screen.
+- Web export succeeded at build/releases/125/web, including /stripe-onboarding.
+- Bluehost publication was explicitly skipped at the user's request; live website unchanged.
+- Publish this web build before announcing Stripe onboarding to existing businesses.
 
 Native iOS:
 - Archive succeeded: build/60Seconds-125.xcarchive.
