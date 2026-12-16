@@ -63,7 +63,7 @@ const resolveBankCode = async (bankName: string, providedBankCode?: string) => {
   if (explicit) return explicit;
 
   if (!normalize(bankName)) return '';
-  return matchBankCode(await fetchBankCatalog(), bankName);
+  return matchBankCode((await fetchBankCatalog()) ?? [], bankName);
 };
 
 const createRecipient = async (payload: { name: string; accountNumber: string; bankCode: string; currency: string }) => {

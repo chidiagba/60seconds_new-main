@@ -2,7 +2,7 @@ import {paymentHttpStatus} from '../_shared/payment-http.ts';
 // @ts-nocheck
 import { corsForRequest } from '../_shared/cors.ts';
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import Stripe from 'npm:stripe';
+import Stripe from 'npm:stripe@23.2.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 
@@ -21,7 +21,8 @@ if (!supabaseUrl || !supabaseServiceKey || !supabaseAnonKey) {
   throw new Error('Missing Supabase env for stripe-verify-business-bank-account');
 }
 
-const stripe = new Stripe(stripeSecretKey, { apiVersion: '2023-10-16' });
+// Preserve the legacy endpoint's API version; the SDK types describe its latest version only.
+const stripe = new Stripe(stripeSecretKey, { apiVersion: '2023-10-16' as Stripe.LatestApiVersion });
 
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
   auth: { autoRefreshToken: false, persistSession: false },

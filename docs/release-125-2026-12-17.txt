@@ -1,0 +1,76 @@
+Release 125.0.0 (125) — 17 December 2026
+Started 16 December; completed native upload 17 December (Asia/Karachi).
+
+Source:
+- Integrated PR #12 locally, then PR #13, on top of the previous release.
+- Expo, Android and iOS version fields are 125.0.0 (125).
+- Remote publication of release commits is in progress.
+
+Release fixes found during verification:
+- The existing voucher SQL test failed with "Platform fee not recorded" because
+  the paid-order ledger trigger recomputed fee metadata using the old discount rule.
+- The #12 migration now persists authoritative net_amount on the paid order,
+  which the existing trigger supports; the voucher regression passes.
+- Paystack bank lookup handles its nullable catalog cache result.
+- Legacy Stripe verification pins SDK 23.2.0 and retains its existing API version.
+- Only a platform-account checkout webhook existed. Added a separate Connect
+  destination and support for STRIPE_CONNECT_WEBHOOK_SECRET alongside the
+  existing STRIPE_GUEST_WEBHOOK_SECRET. Both signatures are tested with the SDK.
+
+Validation:
+- 352 JavaScript tests passed; TypeScript, lint and source credential scan passed.
+- All eight affected Edge Functions passed Deno type-checking.
+- Nine Deno tests passed: bank matching, payout status and real webhook signatures.
+- All migrations rebuilt and the database regression suite passed in a fresh local DB.
+- Voucher SQL regression passed; eight concurrent withdrawal attempts produced one hold.
+
+Existing Supabase project rvvujgbaswecqohixgog:
+- User explicitly approved #12 migration and tested settlement fix after automatic review.
+- Applied 20261217100000_voucher_platform_fee.sql. #13 adds no migration.
+- Deployed paystack-verify-business-bank-account and paystack-create-order-checkout.
+- Deployed stripe-connect-onboarding, guest-checkout-webhook, guest-event,
+  business-storefront, stripe-create-checkout and stripe-verify-business-bank-account.
+- The shared web checkout modules are imported by guest-event and business-storefront;
+  there are no standalone web-event-checkout or web-business-checkout functions here.
+- Deployed webhook rejects unsigned requests (400); onboarding rejects unauthenticated
+  requests (401). The final direct-DB dry run timed out; the Management API confirmed
+  migration 20261217100000 in the applied migration ledger.
+
+Existing Stripe account acct_1SnDvXJTbyjuWarp:
+- Saved destination-charge defaults, Express Dashboard, platform pricing/fees,
+  and the responsibility acknowledgement, following the user's explicit approvals.
+- Final acknowledgement covers refunds/chargebacks/fines, seller compliance/support,
+  fraud/negative balances and Radar CHF 0.75 per connected account/CHF 0.00 per screened transaction.
+- Saved existing app icon/logo and indigo accent #4f46e5 as onboarding branding.
+- Enabled US onboarding; CH/GB and previously selected European countries remain enabled.
+- Aggregate business countries were checked without accessing individual business records.
+- Stripe reports transfers unavailable for US accounts on this Swiss platform; enabling
+  US onboarding alone does not establish US destination-payout eligibility.
+- Nigeria remains on Paystack; PK/KE/GM are absent from this platform's onboarding list.
+- Active connected-account destination: we_1UnNZNJTbyjuWarpildMez4E,
+  named 60seconds-connect-onboarding, targeting guest-checkout-webhook.
+- Events: account.updated, account.external_account.created, account.external_account.updated.
+- Existing platform checkout destination we_1UQOKEJTbyjuWarpYuDmWj2x is preserved.
+- Connect signing secret stored privately in the existing Supabase project; no value recorded here.
+
+Stripe test-mode verification:
+- Created Swiss Express test business acct_1UnNh7QyYSlQId3Q using the app's exact
+  card_payments/transfers/manual-payout configuration; no production key was changed.
+- Stripe returned an Express account with payouts/charges disabled before onboarding.
+- Stripe successfully generated its hosted onboarding link using the app's return URLs.
+- Hosted onboarding page remains blank/loading in Chrome. Bank submission, verified
+  state, dashboard access and full app-to-webhook synchronization are not yet verified.
+- Do not notify existing Stripe businesses until the one-business end-to-end test passes.
+- Publish the updated web app so /stripe-onboarding serves the new return screen.
+
+Native iOS:
+- Archive succeeded: build/60Seconds-125.xcarchive.
+- IPA: build/releases/125/60seconds-125.0.0-125-app-store.ipa.
+- Verified bundle app.sixtyseconds.nightlife, 125.0.0 (125), team FPD42ZSUD7,
+  App Store distribution provisioning, strict/deep signatures, and bundled Stripe onboarding UI.
+- SHA-256: 4d55ba789688877a3fd605eb1a64b3bac9ab65df3a88d49e352c35264c94d8f5.
+- Apple accepted upload: "Uploaded 60Seconds" and "EXPORT SUCCEEDED" in upload.log.
+- Existing FFmpeg framework dSYM warnings remain; upload succeeded.
+- Signed-in App Store Connect confirms version 125.0.0, build 125, Processing.
+- No App Store review submission or production app release was performed.
+- Android version fields were updated; no Android artifacts were requested or built.

@@ -1,13 +1,14 @@
 import { processWithdrawal } from '../_shared/withdrawals.ts';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {finishStripeCheckout} from '../_shared/checkout-stripe.ts';
-import Stripe from 'npm:stripe';
+import Stripe from 'npm:stripe@23.2.0';
 import { fulfillGuestSession } from '../_shared/guest-fulfillment.ts';
 import { saveConnectStatus } from '../_shared/stripe-connect.ts';
+import { verifyStripeEvent } from '../_shared/stripe-webhook.ts';
 Deno.serve(async req => {
   const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!);
   let event: Stripe.Event;
-  try { event = await stripe.webhooks.constructEventAsync(await req.text(),req.headers.get('stripe-signature') || '',Deno.env.get('STRIPE_GUEST_WEBHOOK_SECRET')!); }
+  try { event = await verifyStripeEvent(stripe, await req.text(), req.headers.get('stripe-signature') || '', [Deno.env.get('STRIPE_GUEST_WEBHOOK_SECRET'), Deno.env.get('STRIPE_CONNECT_WEBHOOK_SECRET')]); }
   catch { return new Response('Invalid signature',{status:400}); }
   if(event.type==='account.updated' || event.type.startsWith('account.external_account.')) {
     // A business finished (or changed) its Stripe setup: refresh its bank status and checkout routing.

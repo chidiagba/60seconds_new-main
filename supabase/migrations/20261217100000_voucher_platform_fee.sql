@@ -158,6 +158,9 @@ begin
  values(o.id,o.user_id,o.business_id,provider,reference,reference,o.total_amount,o.currency,'completed',fee,net,transaction_key,now(),now())
  on conflict(payment_provider,provider_reference) do update set status='completed',transaction_id=excluded.transaction_id,paid_at=now(),completed_at=now();
 
- update orders set payment_status='paid',status='completed',payment_transaction_id=transaction_key,updated_at=now() where id=o.id returning * into o;
+ -- The paid-order ledger trigger reads this net amount instead of recalculating the fee after discounts.
+ update orders set payment_status='paid',status='completed',payment_transaction_id=transaction_key,
+   payment_metadata=coalesce(payment_metadata,'{}'::jsonb)||jsonb_build_object('net_amount',net),updated_at=now()
+ where id=o.id returning * into o;
  return o;
 end $function$;
