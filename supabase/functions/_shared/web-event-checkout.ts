@@ -1,4 +1,5 @@
 import { reservationError } from './reservation-errors.ts';
+import { saleDestination } from './stripe-connect.ts';
 import Stripe from 'npm:stripe@23.2.0';
 import { webPaymentRoute, validWebAttempt, webCheckoutItems } from '../../../utils/web-payment-methods.ts';
 import { toMinorUnits } from '../../../utils/commerce-rules.ts';
@@ -53,12 +54,8 @@ export async function createWebEventCheckout(db: any, event: any, input: any) {
     if (ownerError) throw ownerError;
     // Match mobile: connected sellers receive a destination charge; otherwise
     // collect on the platform and use the existing verified guest wallet ledger.
-    let destination: string | undefined;
-    if (owner?.stripe_connected_account_id) {
-      const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
-      if (!account.charges_enabled || !account.payouts_enabled) throw new Error('Seller payments are not available yet.');
-      destination = owner.stripe_connected_account_id;
-    }
+    // A seller whose Stripe setup is unfinished is paid through the wallet instead.
+    const destination = await saleDestination(stripe, owner?.stripe_connected_account_id);
     const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: destination || null }).eq('order_id', order.id);
     if (settlementError) throw settlementError;
     const session = await stripe.checkout.sessions.create({

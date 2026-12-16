@@ -4,6 +4,7 @@ import { corsForRequest } from '../_shared/cors.ts';
 import { initializeGuestPaystack } from '../_shared/guest-paystack.ts';
 import { eventShareExpired, toMinorUnits } from '../../../utils/commerce-rules.ts';
 import { resolveEventCurrency } from '../../../utils/country-currency.ts';
+import { saleDestination } from '../_shared/stripe-connect.ts';
 import Stripe from 'npm:stripe@23.2.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -44,20 +45,18 @@ Deno.serve(async req => {
       }
       const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {maxNetworkRetries:2});
       const {data: owner} = await db.from('profiles').select('stripe_connected_account_id').eq('id',table.venue_id).single();
-      if (!owner?.stripe_connected_account_id) return reply({error:'This business has not enabled payments yet'},409);
-      const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
-      if (!account.charges_enabled || !account.payouts_enabled) return reply({error:'Business payments are unavailable'},409);
+      const destination = await saleDestination(stripe, owner?.stripe_connected_account_id);
       const {data: order,error: reserveError} = await db.rpc('reserve_venue_order',{table_key:input.tableId,guest_key:auth.user.id,arrival:input.startsAt,party:input.partySize,buyer_name:input.name,buyer_email:input.email,note:input.note || null});
       if (reserveError) return reply({error:reservationError(reserveError)},400);
       const base = (Deno.env.get('PUBLIC_EVENT_BASE_URL') || 'https://events.60secondsapp.io').replace(/\/$/,'');
-      const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: owner.stripe_connected_account_id }).eq('order_id', order.id);
+      const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: destination || null }).eq('order_id', order.id);
       if (settlementError) throw settlementError;
       let session: Stripe.Checkout.Session;
       try {
         session = await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card'],customer_email:order.guest_email,
           client_reference_id:order.id,metadata:{guest_order_id:order.id},expires_at:Math.floor(Date.now()/1000)+1800,
           line_items:order.items.map((i:any)=>({quantity:i.quantity,price_data:{currency:order.currency.toLowerCase(),unit_amount:toMinorUnits(i.price,order.currency),product_data:{name:i.name}}})),
-          payment_intent_data:{application_fee_amount:toMinorUnits(order.total_amount-order.total_amount/1.04,order.currency),transfer_data:{destination:owner.stripe_connected_account_id}},
+          payment_intent_data:destination?{application_fee_amount:toMinorUnits(order.total_amount-order.total_amount/1.04,order.currency),transfer_data:{destination}}:{},
           success_url:`${base}/tables/venue?venueId=${table.venue_id}&purchased=1`,cancel_url:`${base}/tables/venue?venueId=${table.venue_id}&cancelled=1`,
         },{idempotencyKey:`guest-${order.id}`});
       } catch(error) {
@@ -103,12 +102,10 @@ Deno.serve(async req => {
     const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { maxNetworkRetries: 2 });
     const ownerId = event.business_id || event.user_id;
     const { data: owner } = await db.from('profiles').select('stripe_connected_account_id').eq('id',ownerId).single();
-    if (!owner?.stripe_connected_account_id) return reply({ error: 'This seller has not enabled web payments yet' },409);
-    const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
-    if (!account.charges_enabled || !account.payouts_enabled) return reply({ error: 'Seller payments are not available yet' },409);
+    const destination = await saleDestination(stripe, owner?.stripe_connected_account_id);
     const { data: order, error: reserveError } = await db.rpc('reserve_event_order',{ event_key: event.id, buyer_email: String(input.email || '').trim(), requested_items: input.items || [], requested_tables: (input.tables || []).map((t:any)=>({...t,startsAt:input.startsAt})) });
     if (reserveError) return reply({ error: reservationError(reserveError) },400);
-    const { error: eventSettlementError } = await db.from('guest_checkouts').update({ stripe_destination: owner.stripe_connected_account_id }).eq('order_id', order.id);
+    const { error: eventSettlementError } = await db.from('guest_checkouts').update({ stripe_destination: destination || null }).eq('order_id', order.id);
     if (eventSettlementError) throw eventSettlementError;
     let session: Stripe.Checkout.Session;
     try {
@@ -116,7 +113,7 @@ Deno.serve(async req => {
       session = await stripe.checkout.sessions.create({ mode:'payment',allowed_payment_method_types:['card'],customer_email:order.guest_email,
         client_reference_id:order.id,metadata:{guest_order_id:order.id},expires_at:Math.floor(Date.now()/1000)+1800,
         line_items:order.items.map((i: any) => ({ quantity:i.quantity,price_data:{currency:order.currency.toLowerCase(),unit_amount:toMinorUnits(i.price,order.currency),product_data:{name:i.name}} })),
-        payment_intent_data:{application_fee_amount:toMinorUnits(order.total_amount-order.total_amount/1.04,order.currency),transfer_data:{destination:owner.stripe_connected_account_id}},
+        payment_intent_data:destination?{application_fee_amount:toMinorUnits(order.total_amount-order.total_amount/1.04,order.currency),transfer_data:{destination}}:{},
         success_url:`${base}/web-event/${event.id}?purchased=1`,cancel_url:`${base}/web-event/${event.id}?cancelled=1`,
       },{idempotencyKey:`guest-${order.id}`});
     } catch (error) {

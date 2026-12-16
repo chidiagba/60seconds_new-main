@@ -148,6 +148,14 @@ Deno.serve(async (req) => {
 
     const userId = userData.user.id;
     const payload = await req.json();
+    // Stripe does not let platforms add bank accounts to Express accounts by API. Bank details and
+    // verification now go through Stripe's own form (stripe-connect-onboarding); older app builds land here.
+    if (payload?.refreshOnly !== true) {
+      return new Response(JSON.stringify({
+        verified: false, verificationStatus: 'failed',
+        verificationReason: 'Stripe now verifies bank accounts in its own secure form. Update 60seconds, then tap "Set up payouts with Stripe" on the Bank Account screen.',
+      }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     const connectedAccountId = await ensureConnectedAccountId(userId, userData.user, payload);
     if (!connectedAccountId) {

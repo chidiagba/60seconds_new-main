@@ -24,6 +24,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { resolveCurrencyFromCountry } from '@/utils/country-currency';
 import { functionErrorMessage } from '@/utils/function-error';
+import StripePayoutSetup from '@/components/StripePayoutSetup';
 import {
   getBankFieldRequirement,
   getBanksForCountry,
@@ -105,6 +106,7 @@ export default function BankAccountsScreen() {
   }, [allCountries, countrySearch]);
 
   const countryBadge = countryCode ? `${country} (${countryCode})` : country || 'Select country';
+  const usesStripe = String(countryCode || '').toUpperCase() !== 'NG';
   const verificationState = businessBankAccount?.verificationStatus || (businessBankAccount?.isVerified ? 'verified' : 'pending');
   const verificationReason = businessBankAccount?.verificationReason || '';
 
@@ -602,6 +604,10 @@ export default function BankAccountsScreen() {
               {(verificationState === 'failed' || verificationState === 'pending') && !!verificationReason && (
                 <Text style={styles.verificationReasonText}>{verificationReason}</Text>
               )}
+
+              {businessBankAccount.payoutProvider === 'stripe' && (
+                <StripePayoutSetup countryCode={businessBankAccount.countryCode || countryCode} onChanged={fetchBusinessBankAccount} />
+              )}
               
               <TouchableOpacity 
                 style={styles.editButton}
@@ -635,29 +641,25 @@ export default function BankAccountsScreen() {
                 </TouchableOpacity>
               </View>
 
-              {countryCode === 'NG' && (
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Payout Provider</Text>
-                  <View style={styles.providerToggleRow}>
-                    {(['stripe', 'paystack'] as const).map((provider) => {
-                      const selected = payoutProvider === provider;
-                      return (
-                        <TouchableOpacity
-                          key={provider}
-                          style={[styles.providerChip, selected && styles.providerChipSelected]}
-                          onPress={() => setPayoutProvider(provider)}
-                        >
-                          <Text style={[styles.providerChipText, selected && styles.providerChipTextSelected]}>
-                            {provider === 'stripe' ? 'Stripe' : 'Paystack'}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  <Text style={styles.providerHint}>Paystack is recommended for Nigerian business accounts. Stripe remains available if you prefer it.</Text>
-                </View>
-              )}
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Payout Provider</Text>
+                <Text style={styles.providerHint}>
+                  {usesStripe
+                    ? 'Payouts go through Stripe. Stripe verifies your business and bank account in its own secure form.'
+                    : 'Nigerian bank accounts are paid out through Paystack, which checks the account name with your bank.'}
+                </Text>
+              </View>
 
+              {usesStripe ? (
+                <>
+                  <StripePayoutSetup countryCode={countryCode} onChanged={fetchBusinessBankAccount} />
+                  {!!businessBankAccount && (
+                    <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
+                      <Text style={styles.cancelButtonText}>Back</Text>
+                    </TouchableOpacity>
+                  )}
+                </>
+              ) : (<>
               <View style={styles.inputContainer}>
                 <Text style={styles.inputLabel}>Bank Name</Text>
                 <TextInput
@@ -808,6 +810,7 @@ export default function BankAccountsScreen() {
                   </>
                 )}
               </View>
+              </>)}
             </View>
           )}
           </ScrollView>

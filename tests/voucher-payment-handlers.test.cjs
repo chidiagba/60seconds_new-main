@@ -149,6 +149,7 @@ test('Stripe honors selected card mode and resumes the stored intent instead of 
    if(name.includes('commerce-rules'))return {toMinorUnits:value=>Math.round(value*100)};
    if(name.includes('checkout-stripe'))return {finishStripeCheckout:()=>{throw Error('Unpaid intent must not settle');}};
    if(name==='npm:stripe')return {default:Stripe};
+   if(name.includes('stripe-connect'))return (()=>{const m={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('supabase/functions/_shared/stripe-connect.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:m});return m;})();
    throw Error(name);
   },{Deno:{env:{get:()=> 'fixture'},serve:fn=>{handler=fn;}}});
   const response=await handler(new Request('https://example.test',{method:'POST',headers:{authorization:'Bearer user'},body:JSON.stringify({items:[{productId:'ticket',quantity:1}],requestKey:'stripe-selected-method',paymentMethod:'card'})}));
