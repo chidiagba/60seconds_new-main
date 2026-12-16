@@ -1,3 +1,4 @@
+import { saleDestination } from '../_shared/stripe-connect.ts';
 import Stripe from 'npm:stripe';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {corsForRequest} from '../_shared/cors.ts';
@@ -26,7 +27,8 @@ Deno.serve(async req=>{
   const params:any={amount:toMinorUnits(Number(order.total_amount),order.currency),currency:order.currency.toLowerCase(),customer:customer.id,automatic_payment_methods:{enabled:true},metadata:{checkoutOrderId:order.id,buyerId:auth.user.id,ownerId:order.business_id}};
   if(body.paymentMethod==='card'){delete params.automatic_payment_methods;params.payment_method_types=['card'];}
   // A voucher can cover the business's whole price; then the payment is only the platform fee and is not transferred.
-  if(owner?.stripe_connected_account_id && Number(order.total_amount)>Number(order.platform_fee)){params.transfer_data={destination:owner.stripe_connected_account_id};params.application_fee_amount=toMinorUnits(Number(order.platform_fee),order.currency);}
+  const destination=Number(order.total_amount)>Number(order.platform_fee)?await saleDestination(stripe,owner?.stripe_connected_account_id):undefined;
+  if(destination){params.transfer_data={destination};params.application_fee_amount=toMinorUnits(Number(order.platform_fee),order.currency);}
   const intent=order.payment_reference?.startsWith('pi_')
    ? await stripe.paymentIntents.retrieve(order.payment_reference)
    : await stripe.paymentIntents.create(params,{idempotencyKey:`checkout-intent-${order.id}`});

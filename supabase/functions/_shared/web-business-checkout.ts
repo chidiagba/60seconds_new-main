@@ -2,6 +2,7 @@
 // Mirrors web-event-checkout.ts: the database reserves stock or the table under a
 // retry-safe request key, then a Stripe or Paystack page collects the payment. Paid
 // orders settle through the same webhook, receipts and emails as event purchases.
+import { saleDestination } from './stripe-connect.ts';
 import Stripe from 'npm:stripe@23.2.0';
 import { webPaymentRoute, validWebAttempt, webCheckoutItems } from '../../../utils/web-payment-methods.ts';
 import { toMinorUnits } from '../../../utils/commerce-rules.ts';
@@ -127,12 +128,8 @@ export async function createBusinessCheckout(db: any, input: any) {
     const { data: owner, error: ownerError } = await db.from('profiles').select('stripe_connected_account_id').eq('id', order.business_id).maybeSingle();
     if (ownerError) throw ownerError;
     // Same rule as event web checkout: connected sellers receive a destination charge.
-    let destination: string | undefined;
-    if (owner?.stripe_connected_account_id) {
-      const account = await stripe.accounts.retrieve(owner.stripe_connected_account_id);
-      if (!account.charges_enabled || !account.payouts_enabled) throw new Error('Seller payments are not available yet.');
-      destination = owner.stripe_connected_account_id;
-    }
+    // A seller whose Stripe setup is unfinished is paid through the wallet instead.
+    const destination = await saleDestination(stripe, owner?.stripe_connected_account_id);
     const { error: settlementError } = await db.from('guest_checkouts').update({ stripe_destination: destination || null }).eq('order_id', order.id);
     if (settlementError) throw settlementError;
     const session = await stripe.checkout.sessions.create({
