@@ -2,7 +2,7 @@
 // served), order for guests, print table QR codes, and create links for kitchen or bar screens.
 import React from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, SafeAreaView, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useActionSheet } from '@expo/react-native-action-sheet';
 import QRCode from 'react-native-qrcode-svg';
 import { supabase } from '@/lib/supabase';
@@ -30,10 +30,18 @@ const STATUS_COLOR: Record<string, string> = { requested: '#ffb020', billing: '#
 export default function DineInScreen() {
   const { user } = useAuth();
   const businessId = user?.id ?? '';
+  const router = useRouter();
   const [section, setSection] = React.useState<Section>('orders');
   const [enabled, setEnabled] = React.useState<boolean | null>(null);
   const [tabs, setTabs] = React.useState<Tab[] | null>(null);
   const [tables, setTables] = React.useState<VenueTable[]>([]);
+  const [tablesState, setTablesState] = React.useState<'loading' | 'ready' | 'error'>('loading');
+  const loadTables = React.useCallback(async () => {
+    if (!businessId) return;
+    setTablesState('loading');
+    try { setTables(await listVenueTables(businessId)); setTablesState('ready'); }
+    catch (e) { logger.warn('Could not load tables', e); setTablesState('error'); }
+  }, [businessId]);
   const [menu, setMenu] = React.useState<MenuItem[]>([]);
   const [refreshing, setRefreshing] = React.useState(false);
   const [ordering, setOrdering] = React.useState<Tab | null>(null);
@@ -49,10 +57,10 @@ export default function DineInScreen() {
   React.useEffect(() => {
     void load();
     if (!businessId) return;
-    listVenueTables(businessId).then(t => setTables(t)).catch(() => undefined);
+    void loadTables();
     supabase.from('products').select('id,name,price,currency,available_quantity,type').eq('business_id', businessId).is('event_id', null)
       .eq('is_active', true).gt('price', 0).order('name').then(({ data }) => setMenu((data ?? []) as MenuItem[]));
-  }, [businessId, load]);
+  }, [businessId, load, loadTables]);
   // Live enough for a busy service: refresh every 5 seconds while the orders list is shown.
   React.useEffect(() => {
     if (section !== 'orders') return;
@@ -95,7 +103,7 @@ export default function DineInScreen() {
         </View>
 
         {section === 'orders' && <>
-          <Button title="+ Open a tab for a table" variant="secondary" onPress={() => setOpening(true)} />
+          <Button title="+ Open a tab for a table" variant="secondary" onPress={() => { setOpening(true); void loadTables(); void load(); }} />
           {tabs === null && <ActivityIndicator color={colors.accent} style={{ marginTop: 30 }} />}
           {tabs !== null && !running.length && <Empty title="No tables ordering right now" body={enabled ? 'New tables appear here, and you get a notification.' : 'Switch on “Order at the table” above to start.'} />}
           {running.map(t => <TabCard key={t.id} tab={t} onAct={act} onOrder={() => setOrdering(t)} />)}
@@ -108,7 +116,9 @@ export default function DineInScreen() {
       </ScrollView>
 
       <StaffOrderModal tab={ordering} menu={menu} onClose={() => setOrdering(null)} onSaved={t => { replace(t); setOrdering(null); }} />
-      <OpenTabModal visible={opening} tables={tables.filter(t => !busyTables.has(t.id))} onClose={() => setOpening(false)}
+      <OpenTabModal visible={opening} allTables={tables} tables={tables.filter(t => !busyTables.has(t.id))} tablesState={tablesState}
+        onRetry={loadTables} onAddTables={() => { setOpening(false); router.push({ pathname: '/tables/manage', params: { venueId: businessId } } as any); }}
+        onClose={() => setOpening(false)}
         onOpened={t => { setTabs(list => [t, ...(list ?? [])]); setOpening(false); setOrdering(t); }} />
     </View>
   );
@@ -190,7 +200,10 @@ function StaffOrderModal({ tab, menu, onClose, onSaved }: { tab: Tab | null; men
   </Modal>;
 }
 
-function OpenTabModal({ visible, tables, onClose, onOpened }: { visible: boolean; tables: VenueTable[]; onClose: () => void; onOpened: (t: Tab) => void }) {
+function OpenTabModal({ visible, tables, allTables, tablesState, onRetry, onAddTables, onClose, onOpened }: {
+  visible: boolean; tables: VenueTable[]; allTables: VenueTable[]; tablesState: 'loading' | 'ready' | 'error';
+  onRetry: () => void; onAddTables: () => void; onClose: () => void; onOpened: (t: Tab) => void;
+}) {
   const [tableId, setTableId] = React.useState<string | null>(null);
   const [name, setName] = React.useState('');
   const [party, setParty] = React.useState(2);
@@ -202,7 +215,18 @@ function OpenTabModal({ visible, tables, onClose, onOpened }: { visible: boolean
         <Text style={s.h2}>Open a tab</Text>
         <Text style={s.muted}>For guests who order with staff. They can still scan the table QR and enter the code to see and pay the bill.</Text>
         <Text style={s.label}>Table</Text>
-        {!tables.length && <Text style={s.muted}>No free tables. Add tables in Floor plan & tables.</Text>}
+        {tablesState === 'loading' && !allTables.length && <ActivityIndicator color={colors.accent} style={{ marginVertical: 8 }} />}
+        {tablesState === 'error' && <>
+          <Text style={s.muted}>Your tables could not be loaded. Check your connection and try again.</Text>
+          <Button title="Try again" variant="secondary" onPress={onRetry} style={{ marginTop: 8 }} />
+        </>}
+        {tablesState === 'ready' && !allTables.length && <>
+          <Text style={s.muted}>You have not added any tables yet. Add them once and each one gets its own QR code.</Text>
+          <Button title="Add tables" variant="secondary" onPress={onAddTables} style={{ marginTop: 8 }} />
+        </>}
+        {tablesState !== 'error' && allTables.length > 0 && !tables.length &&
+          <Text style={s.muted}>Every table already has an open tab. Close or finish a tab under Orders to free its table.</Text>}
+        {tables.length > 0 && !tableId && <Text style={s.muted}>Choose the table to open.</Text>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>{tables.map(t => <Chip key={t.id} label={t.name} selected={tableId === t.id} onPress={() => setTableId(t.id)} />)}</ScrollView>
         <Text style={s.label}>Guest name (optional)</Text>
         <TextInput value={name} onChangeText={setName} maxLength={60} style={s.input} placeholderTextColor={colors.muted} placeholder="e.g. Ada" accessibilityLabel="Guest name" />
@@ -221,7 +245,7 @@ function OpenTabModal({ visible, tables, onClose, onOpened }: { visible: boolean
 }
 
 function TableCodes({ tables }: { tables: VenueTable[] }) {
-  if (!tables.length) return <Empty title="No tables yet" body="Add your tables in Profile → Floor plan & tables. Each one gets its own QR code here." />;
+  if (!tables.length) return <Empty title="No tables yet" body="Add your tables in Profile → Tables & reservations → Manage tables & availability. Each one gets its own QR code here." />;
   return <>
     <Text style={s.muted}>Print each code and place it on its table. Scanning it opens the menu for that table in the phone's browser; no app needed.</Text>
     {tables.map(t => {
