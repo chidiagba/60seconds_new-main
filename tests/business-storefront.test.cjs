@@ -54,6 +54,7 @@ function fixture({ currency = 'EUR', tableOwner = businessId, reserveError = nul
   }
   const mod = load('supabase/functions/_shared/web-business-checkout.ts', name =>
     name.startsWith('npm:stripe') ? Stripe
+    : name.includes('stripe-connect') ? (()=>{const m={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('supabase/functions/_shared/stripe-connect.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:m});return m;})()
       : name.includes('web-payment-methods') ? methods
       : name.includes('commerce-rules') ? { toMinorUnits: amount => Math.round(amount * 100) }
       : name.includes('guest-paystack') ? {

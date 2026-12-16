@@ -325,6 +325,7 @@ function AppContent() {
                 <Stack.Screen name="web-event/[id]" options={{ headerShown: false }} />
                 <Stack.Screen name="b/[id]" options={{ headerShown: false, title: 'Order & pay' }} />
                 <Stack.Screen name="guest-order" options={{ headerShown: false }} />
+                <Stack.Screen name="stripe-onboarding" options={{ headerShown: false }} />
                 <Stack.Screen name="[id]" options={{ headerShown: false }} />
                 <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "" }} />
                 <Stack.Screen name="(tabsbusiness)" options={{ headerShown: false, title: "" }} />

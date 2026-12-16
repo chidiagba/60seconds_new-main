@@ -3,11 +3,25 @@ import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {finishStripeCheckout} from '../_shared/checkout-stripe.ts';
 import Stripe from 'npm:stripe';
 import { fulfillGuestSession } from '../_shared/guest-fulfillment.ts';
+import { saveConnectStatus } from '../_shared/stripe-connect.ts';
 Deno.serve(async req => {
   const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!);
   let event: Stripe.Event;
   try { event = await stripe.webhooks.constructEventAsync(await req.text(),req.headers.get('stripe-signature') || '',Deno.env.get('STRIPE_GUEST_WEBHOOK_SECRET')!); }
   catch { return new Response('Invalid signature',{status:400}); }
+  if(event.type==='account.updated' || event.type.startsWith('account.external_account.')) {
+    // A business finished (or changed) its Stripe setup: refresh its bank status and checkout routing.
+    const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const accountId=event.type==='account.updated'?(event.data.object as Stripe.Account).id:event.account;
+    if(!accountId) return new Response('Ignored');
+    try {
+      const {data:row,error}=await db.from('business_bank_accounts').select('user_id').eq('stripe_connected_account_id',accountId).maybeSingle();
+      if(error) throw error;
+      if(!row) return new Response('Ignored');
+      await saveConnectStatus(db,row.user_id,await stripe.accounts.retrieve(accountId));
+      return new Response('Processed');
+    } catch {return new Response('Retry account sync',{status:500});}
+  }
   if(event.type.startsWith('payout.')) {
     const payout=event.data.object as Stripe.Payout;
     const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);

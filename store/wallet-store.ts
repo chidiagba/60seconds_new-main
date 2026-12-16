@@ -458,12 +458,6 @@ const resolvePreferredCurrency = (input: {
   return currencyFromWallet;
 };
 
-type StripeBankVerificationResult = {
-  verified: boolean;
-  verificationStatus: 'pending' | 'verified' | 'failed';
-  verificationReason?: string | null;
-  stripeExternalAccountId?: string | null;
-};
 
 type PaystackBankVerificationResult = {
   verified: boolean;
@@ -475,46 +469,6 @@ type PaystackBankVerificationResult = {
   paystackSubaccountCode?: string | null;
   paystackSubaccountId?: string | null;
   bankCode?: string | null;
-};
-
-const verifyBankAccountWithStripe = async (payload: {
-  accountName: string;
-  accountNumber: string;
-  routingNumber?: string;
-  iban?: string;
-  currency?: string;
-  countryCode?: string;
-  stripeExternalAccountId?: string;
-  refreshOnly?: boolean;
-}): Promise<StripeBankVerificationResult> => {
-  const { data, error } = await supabase.functions.invoke('stripe-verify-business-bank-account', {
-    body: {
-      accountName: payload.accountName,
-      accountNumber: payload.accountNumber,
-      routingNumber: payload.routingNumber || '',
-      iban: payload.iban || '',
-      currency: payload.currency || DEFAULT_CURRENCY,
-      countryCode: payload.countryCode || '',
-      stripeExternalAccountId: payload.stripeExternalAccountId || '',
-      refreshOnly: payload.refreshOnly === true,
-    },
-  });
-
-  if (error) {
-    return {
-      verified: false,
-      verificationStatus: 'failed',
-      verificationReason: await functionErrorMessage(error, data, 'Stripe verification request failed.'),
-      stripeExternalAccountId: payload.stripeExternalAccountId || null,
-    };
-  }
-
-  return {
-    verified: data?.verified === true,
-    verificationStatus: (data?.verificationStatus as 'pending' | 'verified' | 'failed') || 'failed',
-    verificationReason: data?.verificationReason || null,
-    stripeExternalAccountId: data?.stripeExternalAccountId || payload.stripeExternalAccountId || null,
-  };
 };
 
 const verifyBusinessBankAccountWithPaystack = async (payload: {
