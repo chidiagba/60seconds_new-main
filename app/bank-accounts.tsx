@@ -23,6 +23,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { resolveCurrencyFromCountry } from '@/utils/country-currency';
+import { functionErrorMessage } from '@/utils/function-error';
 import {
   getBankFieldRequirement,
   getBanksForCountry,
@@ -82,6 +83,8 @@ export default function BankAccountsScreen() {
   const [showBankDropdown, setShowBankDropdown] = useState(false);
   const [bankSearch, setBankSearch] = useState('');
   const [payoutProvider, setPayoutProvider] = useState<'stripe' | 'paystack'>('stripe');
+  // Paystack bank codes by name, so verification does not depend on matching the bank's name.
+  const [bankCodes, setBankCodes] = useState<Record<string, string>>({});
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
@@ -208,13 +211,15 @@ export default function BankAccountsScreen() {
           throw new Error(error.message || 'Failed to load Paystack bank list');
         }
 
-        const banks = Array.isArray(data?.banks)
+        const entries: { name: string; code: string }[] = Array.isArray(data?.banks)
           ? data.banks
-              .map((entry: any) => String(entry?.name || '').trim())
-              .filter((entry: string) => entry.length > 0)
+              .map((entry: any) => ({ name: String(entry?.name || '').trim(), code: String(entry?.code || '').trim() }))
+              .filter((entry: { name: string }) => entry.name.length > 0)
           : [];
+        const banks = entries.map((entry) => entry.name);
 
         if (!mounted) return;
+        setBankCodes(Object.fromEntries(entries.filter((entry) => entry.code).map((entry) => [entry.name, entry.code])));
 
         setSuggestedBanks(banks.length > 0 ? banks : getBanksForCountry('NG'));
       } catch (error) {
@@ -251,6 +256,11 @@ export default function BankAccountsScreen() {
     }
   }, [businessBankAccount, isEditing, loggedInName]);
   
+  // Nigerian bank accounts are paid out through Paystack: Stripe cannot pay out to Nigerian banks.
+  useEffect(() => {
+    if (!businessBankAccount) setPayoutProvider(String(countryCode || '').toUpperCase() === 'NG' ? 'paystack' : 'stripe');
+  }, [countryCode, businessBankAccount]);
+
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -278,7 +288,7 @@ export default function BankAccountsScreen() {
       setRoutingNumber('');
       setSwiftCode('');
       setBankName('');
-      setPayoutProvider('stripe');
+      setPayoutProvider(String(countryCode || '').toUpperCase() === 'NG' ? 'paystack' : 'stripe');
     }
     setBankSearch('');
     setShowBankDropdown(false);
@@ -385,6 +395,7 @@ export default function BankAccountsScreen() {
       iban: accountIsIban ? normalizedAccountNumber : '',
       swiftCode: normalizedSwiftCode || '',
       bankName: bankName.trim(),
+      bankCode: bankCodes[bankName.trim()] || '',
       payoutProvider,
       country,
       countryCode,
@@ -401,7 +412,7 @@ export default function BankAccountsScreen() {
           accountName: bankAccountData.accountName,
           accountNumber: bankAccountData.accountNumber,
           bankName: bankAccountData.bankName,
-          bankCode: '',
+          bankCode: bankAccountData.bankCode,
           countryCode: bankAccountData.countryCode,
           currency: bankAccountData.currency,
           resolveOnly: true,
@@ -409,7 +420,7 @@ export default function BankAccountsScreen() {
       });
 
       if (error) {
-        Alert.alert('Save failed', error.message || 'Could not verify this bank account with Paystack.');
+        Alert.alert('Save failed', await functionErrorMessage(error, data, 'Could not verify this bank account with Paystack.'));
         return null;
       }
 
